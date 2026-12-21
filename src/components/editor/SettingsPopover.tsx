@@ -4,6 +4,9 @@ import type { Block, BlockType, Form } from '../../types'
 import { useForms } from '../../store'
 import { answerOptionsFor, canHaveLogic, getFormPageLabels, getQuestionLabel, questionOptions, isAnswerBlock } from '../../lib/logic'
 
+const SELECT_CLS = 'ui-input w-full px-2.5 py-1.5 text-[12px]'
+const SECTION_LABEL_CLS = 'font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-ink-subtle'
+
 export function SettingsPopover({
   form,
   blockId,
@@ -33,23 +36,48 @@ export function SettingsPopover({
     function onMouse(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose()
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+      } else if (e.altKey && !e.metaKey && !e.ctrlKey) {
+        if (e.key === '1') {
+          e.preventDefault()
+          setTab('settings')
+        } else if (e.key === '2') {
+          e.preventDefault()
+          setTab('type')
+        } else if (e.key === '3') {
+          e.preventDefault()
+          setTab('style')
+        }
+      }
+    }
     document.addEventListener('mousedown', onMouse)
-    return () => document.removeEventListener('mousedown', onMouse)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onMouse)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [onClose])
 
   const questions = useMemo(() => questionOptions(form), [form])
 
   if (!block) return null
 
-  const top = anchorRect ? Math.min(anchorRect.top - 8, window.innerHeight - 520) : 80
-  const left = anchorRect ? Math.max(8, Math.min(anchorRect.left - 250, window.innerWidth - 330)) : 8
+  const width = Math.min(330, window.innerWidth - 24)
+  const top = anchorRect ? Math.max(12, Math.min(anchorRect.top - 8, window.innerHeight - 500)) : 72
+  const left = anchorRect ? Math.max(12, Math.min(anchorRect.left - 240, window.innerWidth - width - 12)) : 12
 
   const toggleRequired = () => updateBlock(formId, block.id, { required: !block.required })
   const tryType = (type: BlockType) => {
     const patch: Partial<Block> = { type }
     if (['multipleChoice', 'checkbox', 'dropdown', 'multiSelect', 'ranking'].includes(type)) {
       if (!block.options || block.options.length === 0) {
-        patch.options = ['Option 1', 'Option 2', 'Option 3'].map((label) => ({ id: Math.random().toString(36).slice(2), label }))
+        patch.options = ['Option 1', 'Option 2', 'Option 3'].map((label) => ({
+          id: Math.random().toString(36).slice(2),
+          label,
+        }))
       }
     }
     if (type === 'matrix') {
@@ -74,64 +102,65 @@ export function SettingsPopover({
   return (
     <div
       ref={ref}
-      className="animate-pop fixed z-50 w-[330px] overflow-hidden border-2 border-black bg-white shadow-[8px_8px_0px_#000]"
-      style={{ top, left }}
+      role="dialog"
+      aria-label="Block settings"
+      className="animate-pop fixed z-50 overflow-hidden rounded-lg border border-line bg-surface shadow-pop"
+      style={{ top, left, width }}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center justify-between border-b-2 border-black bg-[#ffe600] px-3 py-2">
-        <div className="flex gap-1.5 font-mono text-xs">
-          <button
-            onClick={() => setTab('type')}
-            className={`border-2 border-black px-2 py-0.5 font-black uppercase transition ${
-              tab === 'type' ? 'bg-black text-white shadow-[1px_1px_0px_#ffe600]' : 'bg-white text-black shadow-[1px_1px_0px_#000]'
-            }`}
-          >
-            TYPE
-          </button>
-          <button
-            onClick={() => setTab('settings')}
-            className={`border-2 border-black px-2 py-0.5 font-black uppercase transition ${
-              tab === 'settings' ? 'bg-black text-white shadow-[1px_1px_0px_#ffe600]' : 'bg-white text-black shadow-[1px_1px_0px_#000]'
-            }`}
-          >
-            SETTINGS
-          </button>
-          <button
-            onClick={() => setTab('style')}
-            className={`border-2 border-black px-2 py-0.5 font-black uppercase transition ${
-              tab === 'style' ? 'bg-black text-white shadow-[1px_1px_0px_#ffe600]' : 'bg-white text-black shadow-[1px_1px_0px_#000]'
-            }`}
-          >
-            STYLE 🎨
-          </button>
+      <div className="flex items-center justify-between border-b border-line bg-canvas px-2.5 py-2">
+        <div className="flex gap-1">
+          {(
+            [
+              { k: 'settings', label: 'Settings' },
+              { k: 'type', label: 'Type' },
+              { k: 'style', label: 'Style' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.k}
+              type="button"
+              onClick={() => setTab(item.k)}
+              className={`rounded px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                tab === item.k ? 'bg-ink text-canvas' : 'text-ink-muted hover:bg-subtle hover:text-ink'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
         <button
+          type="button"
           onClick={onClose}
-          className="border-2 border-black bg-black text-white px-1.5 py-0.5 text-xs font-black hover:bg-red-500"
+          aria-label="Close block settings"
+          className="flex h-7 w-7 items-center justify-center rounded text-ink-muted transition-colors hover:bg-subtle hover:text-ink"
         >
-          [ X ]
+          ×
         </button>
       </div>
 
-      <div className="max-h-[420px] overflow-y-auto p-2">
+      <div className="max-h-[420px] overflow-y-auto overscroll-contain p-2.5">
         {tab === 'type' && (
-          <div className="space-y-1.5 p-1">
+          <div className="space-y-3">
             {GROUPS.map((group) => (
               <div key={group}>
-                <div className="px-1.5 pb-1 pt-1.5 font-mono text-[10px] font-black uppercase text-neutral-500 tracking-wider">{group}</div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className={`px-1 pb-1.5 ${SECTION_LABEL_CLS}`}>{group}</div>
+                <div className="grid grid-cols-2 gap-1">
                   {BLOCKS.filter((b) => b.group === group).map((b) => (
                     <button
                       key={b.type}
+                      type="button"
                       onClick={() => tryType(b.type)}
-                      className={`flex items-center gap-2 border-2 border-black p-1.5 text-left transition hover:bg-[#ffe600] active:translate-x-0.5 active:translate-y-0.5 ${
-                        b.type === block.type ? 'bg-[#ffe600] shadow-[2px_2px_0px_#000]' : 'bg-white shadow-[1px_1px_0px_#000]'
+                      className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${
+                        b.type === block.type
+                          ? 'border-ink bg-subtle text-ink'
+                          : 'border-transparent text-ink-muted hover:border-line hover:bg-subtle/60 hover:text-ink'
                       }`}
                     >
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-black bg-white text-black shadow-[1px_1px_0px_#000]">
-                        <Icon name={b.type} />
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-ink-muted">
+                        <Icon name={b.type} className="h-3.5 w-3.5" />
                       </span>
-                      <span className="text-[11px] font-black uppercase tracking-tight text-black truncate">{b.label}</span>
+                      <span className="truncate text-[12px] font-medium">{b.label}</span>
                     </button>
                   ))}
                 </div>
@@ -141,15 +170,15 @@ export function SettingsPopover({
         )}
 
         {tab === 'settings' && (
-          <div className="space-y-1">
+          <div className="space-y-2">
             {isAnswerBlock(block.type) && (
-              <Row label="Required" hint={block.required ? 'Required field' : ''}>
-                <Toggle on={!!block.required} onChange={toggleRequired} />
+              <Row label="Required" hint={block.required ? 'Must be answered' : undefined}>
+                <Toggle on={!!block.required} onChange={toggleRequired} label="Required" />
               </Row>
             )}
 
             {isAnswerBlock(block.type) && (
-              <div className="px-2 py-2">
+              <div className="px-1 py-1">
                 <LabeledInput
                   label="Help text"
                   value={block.helpText ?? ''}
@@ -159,7 +188,7 @@ export function SettingsPopover({
             )}
 
             {['shortText', 'longText', 'number', 'email', 'phone', 'link'].includes(block.type) && (
-              <div className="px-2 pb-2">
+              <div className="px-1 pb-1">
                 <LabeledInput
                   label="Placeholder"
                   value={block.placeholder ?? ''}
@@ -173,51 +202,49 @@ export function SettingsPopover({
                 <Toggle
                   on={!!block.allowMultiple}
                   onChange={() => updateBlock(formId, block.id, { allowMultiple: !block.allowMultiple })}
+                  label="Allow multiple answers"
                 />
               </Row>
             )}
             {['multipleChoice', 'checkbox', 'multiSelect', 'ranking'].includes(block.type) && (
-              <Row label="Allow ‘other’ option">
+              <Row label="Allow ‘Other’ option">
                 <Toggle
                   on={!!block.allowOther}
                   onChange={() => updateBlock(formId, block.id, { allowOther: !block.allowOther })}
+                  label="Allow Other option"
                 />
               </Row>
             )}
 
             {['checkbox', 'multiSelect'].includes(block.type) && (
-              <div className="space-y-2 px-2 py-2 border-y border-ink/[0.06]">
-                <div className="flex gap-2">
-                  <div className="flex-1">
-                    <div className="mb-1 text-[11px] font-semibold text-ink/45">Min choices</div>
-                    <input
-                      type="number"
-                      min={0}
-                      value={block.minChoices ?? ''}
-                      onChange={(e) => updateBlock(formId, block.id, { minChoices: e.target.value ? Number(e.target.value) : undefined })}
-                      className="w-full rounded-lg border border-ink/15 px-2 py-1.5 text-[13px] outline-none focus:border-ink"
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <div className="mb-1 text-[11px] font-semibold text-ink/45">Max choices</div>
-                    <input
-                      type="number"
-                      min={0}
-                      value={block.maxChoices ?? ''}
-                      onChange={(e) => updateBlock(formId, block.id, { maxChoices: e.target.value ? Number(e.target.value) : undefined })}
-                      className="w-full rounded-lg border border-ink/15 px-2 py-1.5 text-[13px] outline-none focus:border-ink"
-                    />
-                  </div>
+              <div className="flex gap-2 border-y border-line px-1 py-2">
+                <div className="flex-1">
+                  <label className="mb-1 block text-[11px] font-medium text-ink-muted">Min choices</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={block.minChoices ?? ''}
+                    onChange={(e) => updateBlock(formId, block.id, { minChoices: e.target.value ? Number(e.target.value) : undefined })}
+                    className={`${SELECT_CLS} tabular-nums`}
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="mb-1 block text-[11px] font-medium text-ink-muted">Max choices</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={block.maxChoices ?? ''}
+                    onChange={(e) => updateBlock(formId, block.id, { maxChoices: e.target.value ? Number(e.target.value) : undefined })}
+                    className={`${SELECT_CLS} tabular-nums`}
+                  />
                 </div>
               </div>
             )}
 
             {['multipleChoice', 'checkbox', 'dropdown', 'multiSelect'].includes(block.type) && (
-              <div className="mt-2 border-t-2 border-black bg-[#fffdfa] p-2.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-black uppercase text-black">
-                    Quiz & Points
-                  </span>
+              <div className="space-y-2 border-t border-line pt-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <span className={SECTION_LABEL_CLS}>Quiz & points</span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -229,10 +256,9 @@ export function SettingsPopover({
                         }))
                         updateBlock(formId, block.id, { options: opts })
                       }}
-                      className="border border-black bg-[#ffe600] px-1.5 py-0.5 font-mono text-[10px] font-black uppercase shadow-[1px_1px_0px_#000] hover:bg-yellow-400 cursor-pointer"
-                      title="Award 1 pt to all options"
+                      className="rounded border border-line bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink hover:border-line-strong"
                     >
-                      Points to All
+                      All +1
                     </button>
                     <button
                       type="button"
@@ -244,71 +270,47 @@ export function SettingsPopover({
                         }))
                         updateBlock(formId, block.id, { options: opts })
                       }}
-                      className="border border-black bg-white px-1.5 py-0.5 font-mono text-[10px] font-black uppercase text-neutral-600 shadow-[1px_1px_0px_#000] hover:bg-neutral-100 cursor-pointer"
-                      title="Clear quiz points from all options"
+                      className="text-[11px] text-ink-muted hover:text-ink"
                     >
                       Clear
                     </button>
                   </div>
                 </div>
-                <div className="text-[11px] font-bold text-neutral-600 font-mono">
-                  Mark correct answer(s) and award points:
-                </div>
-                <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                <div className="max-h-40 space-y-1.5 overflow-y-auto px-1">
                   {(block.options ?? []).map((opt) => (
-                    <div
-                      key={opt.id}
-                      className="flex items-center gap-2 border-2 border-black bg-white p-1.5 shadow-[2px_2px_0px_#000]"
-                    >
+                    <div key={opt.id} className="flex items-center gap-2 rounded border border-line bg-canvas px-2 py-1.5">
                       <input
                         type="checkbox"
                         checked={!!opt.isCorrect}
                         onChange={(e) => {
                           const opts = (block.options ?? []).map((o) =>
                             o.id === opt.id
-                              ? {
-                                  ...o,
-                                  isCorrect: e.target.checked,
-                                  points: e.target.checked ? (o.points ?? 1) : undefined,
-                                }
+                              ? { ...o, isCorrect: e.target.checked, points: e.target.checked ? (o.points ?? 1) : undefined }
                               : o,
                           )
                           updateBlock(formId, block.id, { options: opts })
                         }}
-                        className="h-4 w-4 border-2 border-black accent-[#00ef84] cursor-pointer"
-                        title="Mark as correct answer"
+                        className="h-3.5 w-3.5 cursor-pointer accent-ink"
+                        aria-label={`Mark ${opt.label || 'option'} as correct`}
                       />
-                      <span className="min-w-0 flex-1 truncate font-mono text-[11px] font-bold text-black">
-                        {opt.label || 'Option'}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <span className="font-mono text-[10px] font-black uppercase text-neutral-500">Pts:</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          value={opt.points !== undefined ? opt.points : opt.isCorrect ? 1 : 0}
-                          onChange={(e) => {
-                            const val = e.target.value === '' ? 0 : Number(e.target.value)
-                            const opts = (block.options ?? []).map((o) =>
-                              o.id === opt.id
-                                ? {
-                                    ...o,
-                                    points: val,
-                                    isCorrect: val > 0,
-                                  }
-                                : o,
-                            )
-                            updateBlock(formId, block.id, { options: opts })
-                          }}
-                          className="w-12 border border-black bg-white px-1 py-0.5 text-center font-mono text-[11px] font-bold text-black outline-none"
-                        />
-                      </div>
+                      <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{opt.label || 'Option'}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        aria-label="Points"
+                        value={opt.points !== undefined ? opt.points : opt.isCorrect ? 1 : 0}
+                        onChange={(e) => {
+                          const val = e.target.value === '' ? 0 : Number(e.target.value)
+                          const opts = (block.options ?? []).map((o) =>
+                            o.id === opt.id ? { ...o, points: val, isCorrect: val > 0 } : o,
+                          )
+                          updateBlock(formId, block.id, { options: opts })
+                        }}
+                        className="ui-input w-12 px-1.5 py-0.5 text-center font-mono text-[11px] tabular-nums"
+                      />
                     </div>
                   ))}
-                  {(block.options ?? []).length === 0 && (
-                    <div className="font-mono text-[11px] text-neutral-400 italic">No options defined.</div>
-                  )}
                 </div>
               </div>
             )}
@@ -321,13 +323,13 @@ export function SettingsPopover({
                   max={10}
                   value={block.ratingMax ?? 5}
                   onChange={(e) => updateBlock(formId, block.id, { ratingMax: Math.max(2, Math.min(10, Number(e.target.value) || 5)) })}
-                  className="w-16 rounded-lg border border-ink/15 px-2 py-1 text-[13px] outline-none focus:border-ink"
+                  className="ui-input w-16 px-2 py-1 text-[12px] tabular-nums"
                 />
               </Row>
             )}
 
             {block.type === 'linear' && (
-              <div className="space-y-2 px-2 py-2">
+              <div className="space-y-2 px-1 py-1">
                 <Row label="Scale steps">
                   <input
                     type="number"
@@ -335,164 +337,136 @@ export function SettingsPopover({
                     max={10}
                     value={block.linearMax ?? 5}
                     onChange={(e) => updateBlock(formId, block.id, { linearMax: Math.max(3, Math.min(10, Number(e.target.value) || 5)) })}
-                    className="w-16 rounded-lg border border-ink/15 px-2 py-1 text-[13px] outline-none focus:border-ink"
+                    className="ui-input w-16 px-2 py-1 text-[12px] tabular-nums"
                   />
                 </Row>
-                <LabeledInput
-                  label="Min label"
-                  value={block.linearMinLabel ?? ''}
-                  onChange={(v) => updateBlock(formId, block.id, { linearMinLabel: v })}
-                />
-                <LabeledInput
-                  label="Max label"
-                  value={block.linearMaxLabel ?? ''}
-                  onChange={(v) => updateBlock(formId, block.id, { linearMaxLabel: v })}
-                />
+                <LabeledInput label="Min label" value={block.linearMinLabel ?? ''} onChange={(v) => updateBlock(formId, block.id, { linearMinLabel: v })} />
+                <LabeledInput label="Max label" value={block.linearMaxLabel ?? ''} onChange={(v) => updateBlock(formId, block.id, { linearMaxLabel: v })} />
               </div>
             )}
 
             {block.type === 'nps' && (
-              <div className="space-y-2 px-2 py-2">
-                <LabeledInput
-                  label="Min label (0)"
-                  value={block.npsMinLabel ?? ''}
-                  onChange={(v) => updateBlock(formId, block.id, { npsMinLabel: v })}
-                />
-                <LabeledInput
-                  label="Max label (10)"
-                  value={block.npsMaxLabel ?? ''}
-                  onChange={(v) => updateBlock(formId, block.id, { npsMaxLabel: v })}
-                />
+              <div className="space-y-2 px-1 py-1">
+                <LabeledInput label="Min label (0)" value={block.npsMinLabel ?? ''} onChange={(v) => updateBlock(formId, block.id, { npsMinLabel: v })} />
+                <LabeledInput label="Max label (10)" value={block.npsMaxLabel ?? ''} onChange={(v) => updateBlock(formId, block.id, { npsMaxLabel: v })} />
               </div>
             )}
 
             {block.type === 'csat' && (
-              <div className="space-y-2 px-2 py-2">
-                <LabeledInput
-                  label="Min label (1)"
-                  value={block.csatMinLabel ?? ''}
-                  onChange={(v) => updateBlock(formId, block.id, { csatMinLabel: v })}
-                />
-                <LabeledInput
-                  label="Max label (5)"
-                  value={block.csatMaxLabel ?? ''}
-                  onChange={(v) => updateBlock(formId, block.id, { csatMaxLabel: v })}
-                />
+              <div className="space-y-2 px-1 py-1">
+                <LabeledInput label="Min label (1)" value={block.csatMinLabel ?? ''} onChange={(v) => updateBlock(formId, block.id, { csatMinLabel: v })} />
+                <LabeledInput label="Max label (5)" value={block.csatMaxLabel ?? ''} onChange={(v) => updateBlock(formId, block.id, { csatMaxLabel: v })} />
               </div>
             )}
 
-
-
             {block.type === 'address' && (
-              <div className="space-y-1 py-1">
+              <div className="space-y-1">
                 <Row label="Include Apt / Unit field">
                   <Toggle
                     on={block.addressIncludeApt !== false}
                     onChange={() => updateBlock(formId, block.id, { addressIncludeApt: block.addressIncludeApt === false })}
+                    label="Include Apt / Unit field"
                   />
                 </Row>
                 <Row label="Require country">
                   <Toggle
                     on={!!block.addressRequireCountry}
                     onChange={() => updateBlock(formId, block.id, { addressRequireCountry: !block.addressRequireCountry })}
+                    label="Require country"
                   />
                 </Row>
               </div>
             )}
 
             {block.type === 'payment' && (
-              <div className="space-y-3 px-1 py-1">
-                <div className="rounded border-2 border-black bg-[#ffe600]/30 p-2 text-[11px] font-bold text-black">
-                  <div className="font-black uppercase">Stripe Payment Block</div>
-                  Collect payments, orders, or tips directly from respondents using Stripe.
+              <div className="space-y-2.5 px-1 py-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-ink-muted">Provider</span>
+                  <div className="inline-flex overflow-hidden rounded border border-line bg-canvas p-0.5 text-[11px] font-medium">
+                    {(['stripe', 'razorpay'] as const).map((provider) => {
+                      const active = (form.settings.paymentProvider ?? 'stripe') === provider
+                      return (
+                        <button
+                          key={provider}
+                          type="button"
+                          onClick={() =>
+                            updateSettings(formId, {
+                              paymentProvider: provider,
+                              ...(provider === 'razorpay' && !form.settings.paymentCurrency ? { paymentCurrency: 'inr' } : {}),
+                            })
+                          }
+                          className={`rounded px-2 py-0.5 capitalize transition-colors ${
+                            active ? 'bg-ink text-canvas' : 'text-ink-muted hover:text-ink'
+                          }`}
+                        >
+                          {provider === 'stripe' ? 'Stripe' : 'Razorpay'}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
-
+                <div className="rounded-md border border-line bg-canvas p-2.5 text-[11px] leading-relaxed text-ink-muted">
+                  Payment settings are shared across the form. Live checkout requires a server-side order endpoint.
+                </div>
                 <Row label="Currency">
                   <select
                     value={form.settings.paymentCurrency?.toLowerCase() || 'usd'}
                     onChange={(e) => updateSettings(formId, { paymentCurrency: e.target.value.toLowerCase() })}
-                    className="rounded border-2 border-black bg-white px-2 py-1 font-mono text-xs font-bold text-black outline-none shadow-[2px_2px_0px_#000]"
+                    className="ui-input px-2 py-1 text-[12px]"
                   >
-                    <option value="usd">USD ($ — US Dollar)</option>
-                    <option value="eur">EUR (€ — Euro)</option>
-                    <option value="gbp">GBP (£ — British Pound)</option>
-                    <option value="inr">INR (₹ — Indian Rupee)</option>
-                    <option value="cad">CAD ($ — Canadian Dollar)</option>
-                    <option value="aud">AUD ($ — Australian Dollar)</option>
-                    <option value="jpy">JPY (¥ — Japanese Yen)</option>
-                    <option value="chf">CHF (Fr — Swiss Franc)</option>
-                    <option value="brl">BRL (R$ — Brazilian Real)</option>
-                    <option value="sgd">SGD ($ — Singapore Dollar)</option>
+                    <option value="usd">USD ($)</option>
+                    <option value="inr">INR (₹)</option>
+                    <option value="eur">EUR (€)</option>
+                    <option value="gbp">GBP (£)</option>
+                    <option value="cad">CAD ($)</option>
+                    <option value="aud">AUD ($)</option>
+                    <option value="jpy">JPY (¥)</option>
+                    <option value="chf">CHF (Fr)</option>
+                    <option value="brl">BRL (R$)</option>
+                    <option value="sgd">SGD ($)</option>
                   </select>
                 </Row>
-
                 <Row label="Amount">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-black">
-                      {form.settings.paymentCurrency?.toLowerCase() === 'inr'
-                        ? '₹'
-                        : form.settings.paymentCurrency?.toLowerCase() === 'eur'
-                        ? '€'
-                        : form.settings.paymentCurrency?.toLowerCase() === 'gbp'
-                        ? '£'
-                        : form.settings.paymentCurrency?.toLowerCase() === 'jpy'
-                        ? '¥'
-                        : '$'}
-                    </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="10.00"
-                      value={typeof form.settings.paymentAmount === 'number' ? form.settings.paymentAmount : ''}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value)
-                        updateSettings(formId, { paymentAmount: isNaN(val) ? undefined : val })
-                      }}
-                      className="w-24 rounded border-2 border-black bg-white px-2 py-1 font-mono text-xs font-bold text-black outline-none shadow-[2px_2px_0px_#000]"
-                    />
-                  </div>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="10.00"
+                    value={typeof form.settings.paymentAmount === 'number' ? form.settings.paymentAmount : ''}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value)
+                      updateSettings(formId, { paymentAmount: isNaN(val) ? undefined : val })
+                    }}
+                    className="ui-input w-24 px-2 py-1 text-[12px] tabular-nums"
+                  />
                 </Row>
-
-                <div className="space-y-1">
-                  <span className="block text-[11px] font-black uppercase text-black">Payment Description</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. Registration Fee / Coffee"
-                    value={form.settings.paymentDescription || ''}
-                    onChange={(e) => updateSettings(formId, { paymentDescription: e.target.value })}
-                    className="w-full rounded border-2 border-black bg-white px-2 py-1 text-xs font-bold text-black outline-none shadow-[2px_2px_0px_#000]"
+                <LabeledInput
+                  label="Description"
+                  value={form.settings.paymentDescription || ''}
+                  onChange={(v) => updateSettings(formId, { paymentDescription: v })}
+                />
+                {(form.settings.paymentProvider ?? 'stripe') === 'razorpay' ? (
+                  <LabeledInput
+                    label="Razorpay Key ID"
+                    value={form.settings.razorpayKeyId || ''}
+                    onChange={(v) => updateSettings(formId, { razorpayKeyId: v })}
+                    mono
                   />
-                </div>
-
-                <div className="space-y-1">
-                  <span className="block text-[11px] font-black uppercase text-black">Stripe Publishable Key</span>
-                  <input
-                    type="text"
-                    placeholder="pk_live_... or pk_test_..."
+                ) : (
+                  <LabeledInput
+                    label="Stripe publishable key"
                     value={form.settings.stripePublishableKey || ''}
-                    onChange={(e) => updateSettings(formId, { stripePublishableKey: e.target.value })}
-                    className="w-full rounded border-2 border-black bg-white px-2 py-1 font-mono text-[11px] text-black outline-none shadow-[2px_2px_0px_#000]"
+                    onChange={(v) => updateSettings(formId, { stripePublishableKey: v })}
+                    mono
                   />
-                  <span className="block text-[10px] text-neutral-500 font-mono">
-                    Stripe Dashboard → Developers → API keys
-                  </span>
-                </div>
+                )}
               </div>
             )}
 
             {block.type === 'embed' && (
-              <div className="space-y-2 px-2 py-2">
-                <LabeledInput
-                  label="Embed URL"
-                  value={block.embedUrl ?? ''}
-                  onChange={(v) => updateBlock(formId, block.id, { embedUrl: v })}
-                />
-                <LabeledInput
-                  label="Caption / title"
-                  value={block.text}
-                  onChange={(v) => updateBlock(formId, block.id, { text: v })}
-                />
+              <div className="space-y-2 px-1 py-1">
+                <LabeledInput label="Embed URL" value={block.embedUrl ?? ''} onChange={(v) => updateBlock(formId, block.id, { embedUrl: v })} mono />
+                <LabeledInput label="Caption / title" value={block.text} onChange={(v) => updateBlock(formId, block.id, { text: v })} />
               </div>
             )}
 
@@ -504,104 +478,85 @@ export function SettingsPopover({
                   max={100}
                   value={block.maxSizeMb ?? 10}
                   onChange={(e) => updateBlock(formId, block.id, { maxSizeMb: Math.max(1, Math.min(100, Number(e.target.value) || 10)) })}
-                  className="w-16 rounded-lg border border-ink/15 px-2 py-1 text-[13px] outline-none focus:border-ink"
+                  className="ui-input w-16 px-2 py-1 text-[12px] tabular-nums"
                 />
               </Row>
             )}
 
             {block.type === 'image' && (
-              <div className="space-y-3 px-2 py-2">
-                <div>
-                  <label className="block text-[11px] font-black uppercase text-black mb-1">Image Asset</label>
-                  <label className="flex cursor-pointer items-center justify-center gap-2 border-2 border-black bg-white hover:bg-[#ffe600] py-2 px-3 font-mono text-xs font-bold text-black shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 transition">
-                    <Icon name="image" className="h-4 w-4" />
-                    <span>📁 UPLOAD IMAGE FILE</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        if (!file) return
-                        const reader = new FileReader()
-                        reader.onload = (ev) => {
-                          const res = ev.target?.result as string
-                          if (res) updateBlock(formId, block.id, { imageUrl: res })
-                        }
-                        reader.readAsDataURL(file)
-                      }}
-                    />
-                  </label>
-                </div>
+              <div className="space-y-2.5 px-1 py-1">
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-canvas px-3 py-2 text-[12px] font-medium text-ink transition-colors hover:bg-subtle">
+                  <Icon name="image" className="h-4 w-4 text-ink-muted" />
+                  <span>Upload image file</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const reader = new FileReader()
+                      reader.onload = (ev) => {
+                        const res = ev.target?.result as string
+                        if (res) updateBlock(formId, block.id, { imageUrl: res })
+                      }
+                      reader.readAsDataURL(file)
+                    }}
+                  />
+                </label>
                 <LabeledInput
-                  label="Or Image URL"
+                  label="Or image URL"
                   value={block.imageUrl ?? ''}
-                  onChange={(v) => {
-                    updateBlock(formId, block.id, { imageUrl: v })
-                    block.imageUrl = v
-                    void block.imageUrl
-                  }}
+                  onChange={(v) => updateBlock(formId, block.id, { imageUrl: v })}
+                  mono
                 />
-                <LabeledInput
-                  label="Alt text / caption"
-                  value={block.text}
-                  onChange={(v) => updateBlock(formId, block.id, { text: v })}
-                />
+                <LabeledInput label="Alt text / caption" value={block.text} onChange={(v) => updateBlock(formId, block.id, { text: v })} />
               </div>
             )}
 
             {block.type === 'score' && (
-              <div className="space-y-2 border-t-2 border-black bg-neutral-50 p-2.5">
-                 <div className="font-mono text-xs font-black uppercase text-black">Score Sources</div>
-                 <div className="text-[11px] font-bold text-neutral-600 mb-2">Select questions that contribute points to this calculation.</div>
-                 <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-                   {questions.filter(q => q.id !== block.id).map(q => (
-                      <label key={q.id} className="flex items-start gap-2 border-2 border-black bg-white p-2 shadow-[2px_2px_0px_#000] cursor-pointer hover:bg-[#ffe600]/30 transition">
-                         <input 
-                           type="checkbox" 
-                           checked={(block.scoreSourceIds ?? []).includes(q.id)}
-                           onChange={(e) => {
-                              const ids = new Set(block.scoreSourceIds ?? [])
-                              if (e.target.checked) ids.add(q.id)
-                              else ids.delete(q.id)
-                              updateBlock(formId, block.id, { scoreSourceIds: Array.from(ids) })
-                           }}
-                           className="mt-0.5 h-4 w-4 border-2 border-black accent-[#ffe600]"
-                         />
-                         <span className="font-mono text-[11px] font-bold text-black leading-tight">{q.label}</span>
+              <div className="space-y-2 border-t border-line pt-2.5">
+                <div className={`px-1 ${SECTION_LABEL_CLS}`}>Score sources</div>
+                <div className="max-h-36 space-y-1 overflow-y-auto px-1">
+                  {questions
+                    .filter((q) => q.id !== block.id)
+                    .map((q) => (
+                      <label key={q.id} className="flex cursor-pointer items-center gap-2 rounded border border-line bg-canvas px-2 py-1.5 hover:bg-subtle">
+                        <input
+                          type="checkbox"
+                          checked={(block.scoreSourceIds ?? []).includes(q.id)}
+                          onChange={(e) => {
+                            const ids = new Set(block.scoreSourceIds ?? [])
+                            if (e.target.checked) ids.add(q.id)
+                            else ids.delete(q.id)
+                            updateBlock(formId, block.id, { scoreSourceIds: Array.from(ids) })
+                          }}
+                          className="h-3.5 w-3.5 accent-ink"
+                        />
+                        <span className="truncate text-[12px] text-ink">{q.label}</span>
                       </label>
-                   ))}
-                   {questions.length === 0 && (
-                      <div className="font-mono text-[11px] text-neutral-400 italic">No questions available.</div>
-                   )}
-                 </div>
-
-                 <div className="mt-2 pt-2 border-t border-black/10">
-                   <label className="flex items-center justify-between cursor-pointer">
-                     <div>
-                       <div className="font-mono text-xs font-black uppercase text-black">Show Live in Form</div>
-                       <div className="text-[10px] font-mono text-neutral-500">OFF = Hidden until submission (Quiz mode)</div>
-                     </div>
-                     <input
-                       type="checkbox"
-                       checked={!!block.showDuringForm}
-                       onChange={(e) => updateBlock(formId, block.id, { showDuringForm: e.target.checked })}
-                       className="h-4 w-4 border-2 border-black accent-[#ffe600] cursor-pointer"
-                     />
-                   </label>
-                 </div>
+                    ))}
+                </div>
+                <Row label="Show live during form">
+                  <Toggle
+                    on={!!block.showDuringForm}
+                    onChange={() => updateBlock(formId, block.id, { showDuringForm: !block.showDuringForm })}
+                    label="Show live during form"
+                  />
+                </Row>
               </div>
             )}
 
             {canHaveLogic(block) && (
-              <div className="mt-2 border-t-2 border-black bg-[#fffdfa] p-2.5">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-mono text-xs font-black uppercase text-black">
-                    Logic {block.showIf && block.showIf.length > 0 && <span className="ml-1 border border-black bg-[#ffe600] px-1.5 py-0.5 text-[10px] font-black">{block.showIf.length}</span>}
+              <div className="space-y-2 border-t border-line pt-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <span className={SECTION_LABEL_CLS}>
+                    Visibility logic {block.showIf && block.showIf.length > 0 ? `(${block.showIf.length})` : ''}
                   </span>
                   <button
+                    type="button"
                     onClick={() => {
-                      const rules = block.showIf ?? []
+                      const rules = [...(block.showIf ?? [])]
                       const first = questions[0]
                       if (!first) return
                       const tb = form.blocks.find((b) => b.id === first.id)
@@ -609,119 +564,120 @@ export function SettingsPopover({
                       rules.push({ fieldId: first.id, op: 'equals', value: firstVal })
                       updateBlock(formId, block.id, { showIf: rules })
                     }}
-                    className="border-2 border-black bg-[#ffe600] px-2 py-0.5 font-mono text-[10px] font-black uppercase shadow-[2px_2px_0px_#000] hover:bg-yellow-400 active:translate-x-0.5 active:translate-y-0.5"
+                    className="rounded border border-line bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink hover:border-line-strong"
                   >
                     + Condition
                   </button>
                 </div>
                 {block.showIf && block.showIf.length > 0 ? (
-                      <div className="space-y-2">
-                        <p className="text-[11px] font-bold text-neutral-600 font-mono">Show block when ALL match:</p>
-                        {block.showIf.map((cond, i) => {
-                          const target = form.blocks.find((b) => b.id === cond.fieldId)
-                          const labels = target ? answerOptionsFor(target) : []
-                          return (
-                            <div key={i} className="flex items-center gap-1.5 border-2 border-black bg-white p-1.5 shadow-[2px_2px_0px_#000]">
+                  <div className="space-y-1.5 px-1">
+                    {block.showIf.map((cond, i) => {
+                      const target = form.blocks.find((b) => b.id === cond.fieldId)
+                      const labels = target ? answerOptionsFor(target) : []
+                      return (
+                        <div key={i} className="space-y-1 rounded border border-line bg-canvas p-2">
+                          <div className="flex items-center gap-1">
+                            <select
+                              value={cond.fieldId}
+                              onChange={(e) => {
+                                const rules = [...(block.showIf ?? [])]
+                                const tb = form.blocks.find((b) => b.id === e.target.value)
+                                rules[i] = { ...rules[i], fieldId: e.target.value, value: tb ? (answerOptionsFor(tb)[0] ?? '') : '' }
+                                updateBlock(formId, block.id, { showIf: rules })
+                              }}
+                              className="ui-input min-w-0 flex-1 truncate px-1.5 py-1 text-[11px]"
+                              title={getQuestionLabel(target ?? block)}
+                            >
+                              <option value="">Question…</option>
+                              {questions.map((q) => (
+                                <option key={q.id} value={q.id}>
+                                  {q.label}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const rules = (block.showIf ?? []).filter((_, j) => j !== i)
+                                updateBlock(formId, block.id, { showIf: rules })
+                              }}
+                              aria-label="Remove condition"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-subtle hover:text-danger"
+                            >
+                              ×
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <select
+                              value={cond.op}
+                              onChange={(e) => {
+                                const rules = [...(block.showIf ?? [])]
+                                rules[i] = { ...rules[i], op: e.target.value as 'equals' | 'notEquals' | 'contains' | 'notContains' | 'greaterThan' | 'lessThan' }
+                                updateBlock(formId, block.id, { showIf: rules })
+                              }}
+                              className="ui-input px-1.5 py-1 text-[11px]"
+                            >
+                              <option value="equals">is</option>
+                              <option value="notEquals">is not</option>
+                              <option value="contains">contains</option>
+                              <option value="notContains">not contains</option>
+                              <option value="greaterThan">&gt;</option>
+                              <option value="lessThan">&lt;</option>
+                            </select>
+                            {labels.length > 0 ? (
                               <select
-                                value={cond.fieldId}
+                                value={cond.value}
                                 onChange={(e) => {
                                   const rules = [...(block.showIf ?? [])]
-                                  const target = form.blocks.find((b) => b.id === e.target.value)
-                                  rules[i] = { ...rules[i], fieldId: e.target.value, value: target ? answerOptionsFor(target)[0] ?? '' : '' }
+                                  rules[i] = { ...rules[i], value: e.target.value }
                                   updateBlock(formId, block.id, { showIf: rules })
                                 }}
-                                className="min-w-0 flex-1 truncate border border-black bg-white px-1.5 py-1 font-mono text-[11px] font-bold text-black outline-none"
-                                title={getQuestionLabel(target ?? block)}
+                                className="ui-input min-w-0 flex-1 truncate px-1.5 py-1 text-[11px]"
                               >
-                                <option value="">question…</option>
-                                {questions.map((q) => (
-                                  <option key={q.id} value={q.id}>
-                                    {q.label}
+                                {labels.map((o) => (
+                                  <option key={o} value={o}>
+                                    {o}
                                   </option>
                                 ))}
                               </select>
-                              <select
-                                value={cond.op}
+                            ) : (
+                              <input
+                                value={cond.value}
                                 onChange={(e) => {
                                   const rules = [...(block.showIf ?? [])]
-                                  rules[i] = { ...rules[i], op: e.target.value as 'equals' | 'notEquals' | 'contains' | 'notContains' | 'greaterThan' | 'lessThan' }
+                                  rules[i] = { ...rules[i], value: e.target.value }
                                   updateBlock(formId, block.id, { showIf: rules })
                                 }}
-                                className="border border-black bg-white px-1 py-1 font-mono text-[11px] font-bold text-black outline-none"
-                              >
-                                <option value="equals">is</option>
-                                <option value="notEquals">is not</option>
-                                <option value="contains">contains</option>
-                                <option value="notContains">not contains</option>
-                                <option value="greaterThan">&gt;</option>
-                                <option value="lessThan">&lt;</option>
-                              </select>
-                              {labels.length > 0 ? (
-                                <select
-                                  value={cond.value}
-                                  onChange={(e) => {
-                                    const rules = [...(block.showIf ?? [])]
-                                    rules[i] = { ...rules[i], value: e.target.value }
-                                    updateBlock(formId, block.id, { showIf: rules })
-                                  }}
-                                  className="min-w-0 flex-1 truncate border border-black bg-white px-1.5 py-1 font-mono text-[11px] font-bold text-black outline-none"
-                                >
-                                  {labels.map((o) => (
-                                    <option key={o} value={o}>
-                                      {o}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <input
-                                  value={cond.value}
-                                  onChange={(e) => {
-                                    const rules = [...(block.showIf ?? [])]
-                                    rules[i] = { ...rules[i], value: e.target.value }
-                                    updateBlock(formId, block.id, { showIf: rules })
-                                  }}
-                                  placeholder="value…"
-                                  className="min-w-0 flex-1 border border-black bg-white px-1.5 py-1 font-mono text-[11px] font-bold text-black outline-none"
-                                />
-                              )}
-                              <button
-                                onClick={() => {
-                                  const rules = (block.showIf ?? []).filter((_, j) => j !== i)
-                                  updateBlock(formId, block.id, { showIf: rules })
-                                }}
-                                className="border border-black bg-neutral-100 px-1 py-0.5 font-mono text-[11px] font-black hover:bg-red-500 hover:text-white"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          )
-                        })}
-                        {block.showIf.length > 0 && (
-                      <button
-                        onClick={() => updateBlock(formId, block.id, { showIf: [] })}
-                        className="font-mono text-[10px] font-black uppercase text-red-600 hover:underline"
-                      >
-                        [ CLEAR ALL LOGIC ]
-                      </button>
-                    )}
+                                placeholder="Value…"
+                                className="ui-input min-w-0 flex-1 px-1.5 py-1 text-[11px]"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => updateBlock(formId, block.id, { showIf: [] })}
+                      className="text-[11px] font-medium text-danger hover:underline"
+                    >
+                      Clear all conditions
+                    </button>
                   </div>
                 ) : (
-                  <p className="font-mono text-[11px] font-bold text-neutral-500">No logic — block always visible.</p>
+                  <p className="px-1 text-[11px] text-ink-subtle">Always visible.</p>
                 )}
               </div>
             )}
 
             {(block.type === 'pageBreak' || isAnswerBlock(block.type)) && (
-              <div className="mt-2 border-t-2 border-black bg-[#fffdfa] p-2.5">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-mono text-xs font-black uppercase text-black">
-                    Page Jumps {block.jumpRules && block.jumpRules.length > 0 && (
-                      <span className="ml-1 border border-black bg-[#ffe600] px-1.5 py-0.5 text-[10px] font-black">
-                        {block.jumpRules.length}
-                      </span>
-                    )}
+              <div className="space-y-2 border-t border-line pt-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <span className={SECTION_LABEL_CLS}>
+                    Page jumps {block.jumpRules && block.jumpRules.length > 0 ? `(${block.jumpRules.length})` : ''}
                   </span>
                   <button
+                    type="button"
                     onClick={() => {
                       const rules = [...(block.jumpRules ?? [])]
                       const first = questions[0]
@@ -737,39 +693,48 @@ export function SettingsPopover({
                       })
                       updateBlock(formId, block.id, { jumpRules: rules })
                     }}
-                    className="border-2 border-black bg-[#ffe600] px-2 py-0.5 font-mono text-[10px] font-black uppercase shadow-[2px_2px_0px_#000] hover:bg-yellow-400 active:translate-x-0.5 active:translate-y-0.5"
+                    className="rounded border border-line bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink hover:border-line-strong"
                   >
-                    + Jump Rule
+                    + Jump
                   </button>
                 </div>
                 {block.jumpRules && block.jumpRules.length > 0 ? (
-                  <div className="space-y-2">
-                    <p className="font-mono text-[11px] font-bold text-neutral-600">If condition matches, jump to:</p>
+                  <div className="space-y-1.5 px-1">
                     {block.jumpRules.map((rule, i) => {
                       const targetBlock = form.blocks.find((b) => b.id === rule.fieldId)
                       const labels = targetBlock ? answerOptionsFor(targetBlock) : []
                       return (
-                        <div key={rule.id || i} className="border-2 border-black bg-white p-2 shadow-[2px_2px_0px_#000] space-y-1.5">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-[10px] font-black uppercase text-black">IF</span>
+                        <div key={rule.id || i} className="space-y-1.5 rounded border border-line bg-canvas p-2">
+                          <div className="flex items-center gap-1">
                             <select
                               value={rule.fieldId}
                               onChange={(e) => {
                                 const rules = [...(block.jumpRules ?? [])]
                                 const tb = form.blocks.find((b) => b.id === e.target.value)
-                                rules[i] = {
-                                  ...rules[i],
-                                  fieldId: e.target.value,
-                                  value: tb ? answerOptionsFor(tb)[0] ?? '' : '',
-                                }
+                                rules[i] = { ...rules[i], fieldId: e.target.value, value: tb ? (answerOptionsFor(tb)[0] ?? '') : '' }
                                 updateBlock(formId, block.id, { jumpRules: rules })
                               }}
-                              className="min-w-0 flex-1 truncate border border-black bg-white px-1.5 py-1 font-mono text-[11px] font-bold text-black outline-none"
+                              className="ui-input min-w-0 flex-1 truncate px-1.5 py-1 text-[11px]"
                             >
                               {questions.map((q) => (
-                                <option key={q.id} value={q.id}>{q.label}</option>
+                                <option key={q.id} value={q.id}>
+                                  {q.label}
+                                </option>
                               ))}
                             </select>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const rules = (block.jumpRules ?? []).filter((_, j) => j !== i)
+                                updateBlock(formId, block.id, { jumpRules: rules })
+                              }}
+                              aria-label="Remove jump rule"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-subtle hover:text-danger"
+                            >
+                              ×
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1">
                             <select
                               value={rule.op}
                               onChange={(e) => {
@@ -777,7 +742,7 @@ export function SettingsPopover({
                                 rules[i] = { ...rules[i], op: e.target.value as any }
                                 updateBlock(formId, block.id, { jumpRules: rules })
                               }}
-                              className="border border-black bg-white px-1 py-1 font-mono text-[11px] font-bold text-black outline-none"
+                              className="ui-input px-1.5 py-1 text-[11px]"
                             >
                               <option value="equals">is</option>
                               <option value="notEquals">is not</option>
@@ -786,17 +751,6 @@ export function SettingsPopover({
                               <option value="greaterThan">&gt;</option>
                               <option value="lessThan">&lt;</option>
                             </select>
-                            <button
-                              onClick={() => {
-                                const rules = (block.jumpRules ?? []).filter((_, j) => j !== i)
-                                updateBlock(formId, block.id, { jumpRules: rules })
-                              }}
-                              className="border border-black bg-neutral-100 px-1 py-0.5 font-mono text-[11px] font-black hover:bg-red-500 hover:text-white"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-1">
                             {labels.length > 0 ? (
                               <select
                                 value={rule.value}
@@ -805,10 +759,12 @@ export function SettingsPopover({
                                   rules[i] = { ...rules[i], value: e.target.value }
                                   updateBlock(formId, block.id, { jumpRules: rules })
                                 }}
-                                className="min-w-0 flex-1 truncate border border-black bg-white px-1.5 py-1 font-mono text-[11px] font-bold text-black outline-none"
+                                className="ui-input min-w-0 flex-1 truncate px-1.5 py-1 text-[11px]"
                               >
                                 {labels.map((o) => (
-                                  <option key={o} value={o}>{o}</option>
+                                  <option key={o} value={o}>
+                                    {o}
+                                  </option>
                                 ))}
                               </select>
                             ) : (
@@ -819,13 +775,13 @@ export function SettingsPopover({
                                   rules[i] = { ...rules[i], value: e.target.value }
                                   updateBlock(formId, block.id, { jumpRules: rules })
                                 }}
-                                placeholder="value…"
-                                className="min-w-0 flex-1 border border-black bg-white px-1.5 py-1 font-mono text-[11px] font-bold text-black outline-none"
+                                placeholder="Value…"
+                                className="ui-input min-w-0 flex-1 px-1.5 py-1 text-[11px]"
                               />
                             )}
                           </div>
-                          <div className="flex items-center gap-2 pt-1.5 border-t border-black/10">
-                            <span className="font-mono text-[10px] font-black uppercase text-black">JUMP TO:</span>
+                          <div className="flex items-center gap-2 border-t border-line pt-1.5">
+                            <span className="text-[11px] text-ink-subtle">Go to</span>
                             <select
                               value={rule.targetPage === 'submit' ? 'submit' : String(rule.targetPage)}
                               onChange={(e) => {
@@ -834,10 +790,12 @@ export function SettingsPopover({
                                 rules[i] = { ...rules[i], targetPage: val }
                                 updateBlock(formId, block.id, { jumpRules: rules })
                               }}
-                              className="flex-1 border-2 border-black bg-[#ffe600] px-2 py-1 font-mono text-[11px] font-black text-black outline-none shadow-[1px_1px_0px_#000]"
+                              className="ui-input flex-1 px-2 py-1 text-[11px] font-medium"
                             >
                               {getFormPageLabels(form).map((p) => (
-                                <option key={p.pageIndex} value={p.pageIndex}>{p.label}</option>
+                                <option key={p.pageIndex} value={p.pageIndex}>
+                                  {p.label}
+                                </option>
                               ))}
                               <option value="submit">Submit form</option>
                             </select>
@@ -847,162 +805,141 @@ export function SettingsPopover({
                     })}
                   </div>
                 ) : (
-                  <p className="font-mono text-[11px] font-bold text-neutral-500">
-                    {block.type === 'pageBreak'
-                      ? 'No page jumps. Form advances linearly.'
-                      : 'No page jumps configured.'}
-                  </p>
+                  <p className="px-1 text-[11px] text-ink-subtle">No jump rules configured.</p>
                 )}
               </div>
             )}
 
-            <div className="mt-3 grid grid-cols-2 gap-1.5 border-t-2 border-black pt-3">
+            <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-line pt-3">
               <ActionBtn disabled={index === 0} onClick={() => moveBlock(form.id, index, index - 1)}>
                 ↑ Move up
               </ActionBtn>
               <ActionBtn disabled={index === count - 1} onClick={() => moveBlock(form.id, index, index + 1)}>
                 ↓ Move down
               </ActionBtn>
-              <ActionBtn onClick={() => duplicateBlock(form.id, block.id)}>⧉ Duplicate</ActionBtn>
+              <ActionBtn onClick={() => duplicateBlock(form.id, block.id)}>Duplicate</ActionBtn>
               {block.colId && (
-                <ActionBtn
-                  onClick={() => updateBlock(form.id, block.id, { colId: undefined, colWidth: undefined })}
-                >
-                  ⫴ Break out
+                <ActionBtn onClick={() => updateBlock(form.id, block.id, { colId: undefined, colWidth: undefined })}>
+                  Unstack
                 </ActionBtn>
               )}
               <ActionBtn danger onClick={() => removeBlock(form.id, block.id)}>
-                ✕ Delete
+                Delete
               </ActionBtn>
             </div>
           </div>
         )}
 
         {tab === 'style' && (
-          <div className="space-y-3.5 p-1 font-mono text-xs">
-            {/* Font Family */}
+          <div className="space-y-4 px-1">
             <div>
-              <label className="block text-[11px] font-black uppercase text-black mb-1">
-                Typography / Font
-              </label>
+              <label className="mb-1.5 block text-[12px] font-medium text-ink">Font override</label>
               <select
                 value={block.font || ''}
                 onChange={(e) => updateBlock(formId, block.id, { font: e.target.value ? (e.target.value as any) : undefined })}
-                className="w-full border-2 border-black bg-white px-2 py-1.5 font-mono text-xs font-bold text-black outline-none shadow-[2px_2px_0px_#000] cursor-pointer"
+                className={SELECT_CLS}
               >
-                <option value="">Form Default ({form.settings.theme.font})</option>
-                <option value="system">System (Inter Sans)</option>
-                <option value="playful">Space Grotesk (Playful)</option>
-                <option value="serif">Georgia (Editorial Serif)</option>
-                <option value="classic">Palatino (Classic Book)</option>
-                <option value="rounded">SF Pro Rounded (Friendly)</option>
-                <option value="geometric">Futura (Geometric Sans)</option>
-                <option value="typewriter">Monospace / Typewriter</option>
+                <option value="">Form default ({form.settings.theme.font})</option>
+                <option value="system">Modern (Inter)</option>
+                <option value="playful">Grotesk (Space Grotesk)</option>
+                <option value="serif">Editorial (Fraunces)</option>
+                <option value="classic">Classic serif</option>
+                <option value="rounded">Rounded</option>
+                <option value="geometric">Geometric</option>
+                <option value="typewriter">Monospace</option>
               </select>
             </div>
 
-            {/* Text Alignment */}
             <div>
-              <label className="block text-[11px] font-black uppercase text-black mb-1">
-                Text Alignment
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['left', 'center', 'right'] as const).map((align) => (
-                  <button
-                    key={align}
-                    type="button"
-                    onClick={() => updateBlock(formId, block.id, { textAlign: block.textAlign === align ? undefined : align })}
-                    className={`border-2 border-black py-1 font-mono text-xs font-black uppercase transition cursor-pointer ${
-                      block.textAlign === align || (!block.textAlign && align === 'left')
-                        ? 'bg-[#ffe600] shadow-[2px_2px_0px_#000]'
-                        : 'bg-white shadow-[1px_1px_0px_#000] hover:bg-neutral-50'
-                    }`}
-                  >
-                    {align === 'left' ? '⫷ Left' : align === 'center' ? '≡ Center' : 'Right ⫸'}
-                  </button>
-                ))}
+              <label className="mb-1.5 block text-[12px] font-medium text-ink">Alignment</label>
+              <div className="grid grid-cols-3 gap-1">
+                {(['left', 'center', 'right'] as const).map((align) => {
+                  const active = block.textAlign === align || (!block.textAlign && align === 'left')
+                  return (
+                    <button
+                      key={align}
+                      type="button"
+                      onClick={() => updateBlock(formId, block.id, { textAlign: block.textAlign === align ? undefined : align })}
+                      className={`rounded-md border py-1.5 text-[12px] font-medium capitalize transition-colors ${
+                        active ? 'border-ink bg-subtle text-ink' : 'border-line bg-surface text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {align}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
-            {/* Card Background Color */}
             <div>
-              <label className="block text-[11px] font-black uppercase text-black mb-1">
-                Block Background Color
-              </label>
+              <label className="mb-1.5 block text-[12px] font-medium text-ink">Background</label>
               <div className="flex flex-wrap gap-1.5">
                 {[
-                  { name: 'Transparent', color: '' },
+                  { name: 'None', color: '' },
                   { name: 'White', color: '#ffffff' },
-                  { name: 'Warm Cream', color: '#fffdfa' },
-                  { name: 'Yellow', color: '#ffe600' },
-                  { name: 'Pink', color: '#ff90e8' },
-                  { name: 'Cyan', color: '#5ce1e6' },
-                  { name: 'Mint', color: '#00ef84' },
-                  { name: 'Orange', color: '#ff5a27' },
-                  { name: 'Dark Slate', color: '#18181b' },
-                ].map((c) => (
-                  <button
-                    key={c.name}
-                    type="button"
-                    onClick={() => updateBlock(formId, block.id, { bgColor: c.color || undefined })}
-                    style={{ backgroundColor: c.color || 'transparent' }}
-                    className={`h-7 w-7 border-2 border-black shadow-[1px_1px_0px_#000] transition active:translate-x-0.5 active:translate-y-0.5 cursor-pointer ${
-                      block.bgColor === c.color || (!block.bgColor && !c.color) ? 'ring-2 ring-black ring-offset-1' : ''
-                    }`}
-                    title={c.name}
-                  >
-                    {!c.color && <span className="text-[10px] font-black">✕</span>}
-                  </button>
-                ))}
+                  { name: 'Paper', color: '#faf9f5' },
+                  { name: 'Marker', color: '#fef6d1' },
+                  { name: 'Mint', color: '#eef7f4' },
+                  { name: 'Slate', color: '#f1f4f9' },
+                  { name: 'Blush', color: '#fdf2f4' },
+                  { name: 'Charcoal', color: '#18191d' },
+                ].map((c) => {
+                  const active = block.bgColor === c.color || (!block.bgColor && !c.color)
+                  return (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => updateBlock(formId, block.id, { bgColor: c.color || undefined })}
+                      style={{ backgroundColor: c.color || 'transparent' }}
+                      className={`h-7 w-7 rounded border transition-colors ${active ? 'border-ink ring-1 ring-ink' : 'border-line-strong'}`}
+                      title={c.name}
+                      aria-label={`Background ${c.name}`}
+                    >
+                      {!c.color && <span className="text-[11px] text-ink-subtle">×</span>}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
-            {/* Text Color */}
             <div>
-              <label className="block text-[11px] font-black uppercase text-black mb-1">
-                Text Color
-              </label>
+              <label className="mb-1.5 block text-[12px] font-medium text-ink">Text color</label>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { name: 'Default', color: '' },
-                  { name: 'Black', color: '#000000' },
-                  { name: 'Dark Slate', color: '#334155' },
-                  { name: 'Blue', color: '#2563eb' },
-                  { name: 'Purple', color: '#7c3aed' },
-                  { name: 'Crimson', color: '#dc2626' },
-                  { name: 'Emerald', color: '#059669' },
-                  { name: 'White', color: '#ffffff' },
-                ].map((c) => (
-                  <button
-                    key={c.name}
-                    type="button"
-                    onClick={() => updateBlock(formId, block.id, { textColor: c.color || undefined })}
-                    style={{ backgroundColor: c.color || 'transparent' }}
-                    className={`h-7 w-7 border-2 border-black shadow-[1px_1px_0px_#000] transition active:translate-x-0.5 active:translate-y-0.5 cursor-pointer ${
-                      block.textColor === c.color || (!block.textColor && !c.color) ? 'ring-2 ring-black ring-offset-1' : ''
-                    }`}
-                    title={c.name}
-                  >
-                    {!c.color && <span className="text-[10px] font-black">✕</span>}
-                  </button>
-                ))}
+                  { name: 'Ink', color: '#171614' },
+                  { name: 'Muted', color: '#5f5b53' },
+                  { name: 'Blue', color: '#1e40af' },
+                  { name: 'Forest', color: '#0f766e' },
+                  { name: 'Crimson', color: '#be123c' },
+                  { name: 'White', color: '#f3f2ef' },
+                ].map((c) => {
+                  const active = block.textColor === c.color || (!block.textColor && !c.color)
+                  return (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => updateBlock(formId, block.id, { textColor: c.color || undefined })}
+                      style={{ backgroundColor: c.color || 'transparent' }}
+                      className={`h-7 w-7 rounded border transition-colors ${active ? 'border-ink ring-1 ring-ink' : 'border-line-strong'}`}
+                      title={c.name}
+                      aria-label={`Text color ${c.name}`}
+                    >
+                      {!c.color && <span className="text-[11px] text-ink-subtle">×</span>}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
-            {/* Card Frame Toggle */}
-            <div className="pt-2 border-t border-black/10">
-              <label className="flex items-center justify-between cursor-pointer">
-                <div>
-                  <div className="font-mono text-xs font-black uppercase text-black">Card Frame & Shadow</div>
-                  <div className="text-[10px] font-mono text-neutral-500">Wrap in a 2px bordered card with hard shadow</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={!!block.cardBorder}
-                  onChange={(e) => updateBlock(formId, block.id, { cardBorder: e.target.checked })}
-                  className="h-4 w-4 border-2 border-black accent-[#ffe600] cursor-pointer"
+            <div className="border-t border-line pt-3">
+              <Row label="Card outline">
+                <Toggle
+                  on={!!block.cardBorder}
+                  onChange={() => updateBlock(formId, block.id, { cardBorder: !block.cardBorder })}
+                  label="Card outline"
                 />
-              </label>
+              </Row>
             </div>
           </div>
         )}
@@ -1013,39 +950,56 @@ export function SettingsPopover({
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-2 py-2 border-b border-black/10">
+    <div className="flex items-center justify-between gap-3 px-1 py-1.5">
       <div>
-        <div className="font-mono text-xs font-black uppercase text-black">{label}</div>
-        {hint && <div className="text-[11px] font-bold text-neutral-500">{hint}</div>}
+        <div className="text-[13px] font-medium text-ink">{label}</div>
+        {hint && <div className="text-[11px] text-ink-subtle">{hint}</div>}
       </div>
       <div className="flex shrink-0 items-center">{children}</div>
     </div>
   )
 }
 
-function LabeledInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function LabeledInput({
+  label,
+  value,
+  onChange,
+  mono,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  mono?: boolean
+}) {
   return (
     <div>
-      <div className="mb-1 font-mono text-[11px] font-black uppercase text-black">{label}</div>
+      <label className="mb-1 block text-[11px] font-medium text-ink-muted">{label}</label>
       <input
         value={value}
+        spellCheck={mono ? false : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded border-2 border-black bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-black outline-none shadow-[2px_2px_0px_#000]"
+        className={`ui-input w-full px-2.5 py-1.5 text-[12px] ${mono ? 'font-mono' : ''}`}
       />
     </div>
   )
 }
 
-function Toggle({ on, onChange }: { on: boolean; onChange: () => void }) {
+function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
   return (
     <button
+      type="button"
       onClick={onChange}
-      className={`relative h-6 w-11 rounded-full border-2 border-black transition ${on ? 'bg-[#ffe600]' : 'bg-neutral-200'}`}
+      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors ${
+        on ? 'bg-ink' : 'bg-line-strong'
+      }`}
       role="switch"
       aria-checked={on}
+      aria-label={label}
     >
       <span
-        className={`absolute top-0.5 h-4 w-4 rounded-full border border-black bg-white shadow-[1px_1px_0px_#000] transition-all ${on ? 'left-[22px]' : 'left-0.5'}`}
+        className={`pointer-events-none block h-4 w-4 rounded-full bg-canvas shadow-sm transition-transform ${
+          on ? 'translate-x-[16px]' : 'translate-x-[1px]'
+        }`}
       />
     </button>
   )
@@ -1064,14 +1018,15 @@ function ActionBtn({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`border-2 border-black px-2 py-1.5 font-mono text-[11px] font-black uppercase transition shadow-[2px_2px_0px_#000] active:translate-x-0.5 active:translate-y-0.5 ${
+      className={`rounded-md border px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
         disabled
-          ? 'cursor-not-allowed bg-neutral-100 text-neutral-400 opacity-60 shadow-none'
+          ? 'cursor-not-allowed border-line bg-canvas text-ink-subtle opacity-50'
           : danger
-          ? 'bg-red-400 text-black hover:bg-red-500'
-          : 'bg-white text-black hover:bg-[#ffe600]'
+          ? 'border-danger/30 bg-danger/10 text-danger hover:bg-danger/15'
+          : 'border-line bg-surface text-ink hover:border-line-strong hover:bg-subtle'
       }`}
     >
       {children}

@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import type { AddressValue, AnswerValue, Block, FilePayload, FormSettings, PaymentValue, SignatureData } from '../types'
+import type { AddressValue, AnswerValue, Block, FilePayload, FormSettings, SignatureData } from '../types'
 import { RichText } from './richtext'
 
 export function getDefaultValue(block: Block): AnswerValue {
@@ -42,22 +42,27 @@ export function isFilled(value: AnswerValue): boolean {
   return String(value).trim().length > 0
 }
 
+const INPUT_CLS =
+  'w-full max-w-xl rounded-md border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink placeholder:text-ink-subtle transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 focus-visible:ring-offset-surface'
+
 function RatingIcon({ kind, filled }: { kind: Block['ratingIcon']; filled: boolean }) {
-  const cls = `h-9 w-9 sm:h-10 sm:w-10 transition ${filled ? '' : 'opacity-45 hover:opacity-80'}`
+  const cls = `h-8 w-8 sm:h-9 sm:w-9 transition-transform duration-100 ${
+    filled ? '' : 'text-ink-subtle hover:text-ink'
+  }`
   if (kind === 'heart')
     return (
-      <svg viewBox="0 0 24 24" className={cls} fill={filled ? '#ff5470' : 'none'} stroke="#0b0f19" strokeWidth={1.6}>
+      <svg viewBox="0 0 24 24" className={cls} fill={filled ? '#e11d48' : 'none'} stroke={filled ? '#e11d48' : 'currentColor'} strokeWidth={1.6}>
         <path d="M12 20.5 4.2 12.7a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1L12 20.5Z" />
       </svg>
     )
   if (kind === 'thumbs')
     return (
-      <svg viewBox="0 0 24 24" className={cls} fill={filled ? '#ff5470' : 'none'} stroke="#0b0f19" strokeWidth={1.6}>
+      <svg viewBox="0 0 24 24" className={cls} fill={filled ? '#0f766e' : 'none'} stroke={filled ? '#0f766e' : 'currentColor'} strokeWidth={1.6}>
         <path d="M7 11 11 3a2.3 2.3 0 0 1 2.4 2.6L13 8h5.2a1.8 1.8 0 0 1 1.8 2.3l-1.8 7.2a2 2 0 0 1-2 1.5H7M7 11v9M4 11h3" transform="translate(1 -1)" />
       </svg>
     )
   return (
-    <svg viewBox="0 0 24 24" className={cls} fill={filled ? '#ffb400' : 'none'} stroke="#0b0f19" strokeWidth={1.5}>
+    <svg viewBox="0 0 24 24" className={cls} fill={filled ? '#eab308' : 'none'} stroke={filled ? '#ca8a04' : 'currentColor'} strokeWidth={1.5}>
       <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8L12 3.5Z" />
     </svg>
   )
@@ -66,18 +71,23 @@ function RatingIcon({ kind, filled }: { kind: Block['ratingIcon']; filled: boole
 function RatingControl({ block, value, onChange }: { block: Block; value: number | null; onChange: (v: number) => void }) {
   const max = block.ratingMax ?? 5
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
-        <button
-          key={n}
-          type="button"
-          onClick={() => onChange(n)}
-          className="rounded-full p-1 transition hover:scale-110"
-          aria-label={`${n} of ${max}`}
-        >
-          <RatingIcon kind={block.ratingIcon} filled={value !== null && n <= value} />
-        </button>
-      ))}
+    <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={block.text || 'Rating'}>
+      {Array.from({ length: max }, (_, i) => i + 1).map((n) => {
+        const active = value !== null && n <= value
+        return (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            onClick={() => onChange(n)}
+            className="flex h-11 w-11 items-center justify-center rounded-md transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            aria-label={`${n} of ${max}`}
+          >
+            <RatingIcon kind={block.ratingIcon} filled={active} />
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -85,31 +95,32 @@ function RatingControl({ block, value, onChange }: { block: Block; value: number
 function NpsControl({ block, value, onChange }: { block: Block; value: number | null; onChange: (v: number) => void }) {
   const nums = Array.from({ length: 11 }, (_, i) => i)
   return (
-    <div>
-      <div className="grid grid-cols-11 gap-1 sm:gap-1.5">
-        {nums.map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => onChange(n)}
-            className={`border-2 border-black py-2.5 text-[13px] font-black transition ${
-              value === n ? 'bg-[#ffe600] text-black shadow-[3px_3px_0px_#000]' : 'bg-white text-black hover:bg-neutral-100 shadow-[2px_2px_0px_#000]'
-            }`}
-          >
-            {n}
-          </button>
-        ))}
+    <div className="max-w-xl">
+      <div className="grid grid-cols-11 gap-1 sm:gap-1.5" role="radiogroup" aria-label={block.text || 'NPS score'}>
+        {nums.map((n) => {
+          const selected = value === n
+          return (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChange(n)}
+              className={`min-h-[40px] rounded-md border text-[13px] font-medium tabular-nums transition-colors ${
+                selected
+                  ? 'border-ink bg-ink text-canvas'
+                  : 'border-line bg-surface text-ink hover:border-line-strong hover:bg-subtle'
+              }`}
+            >
+              {n}
+            </button>
+          )
+        })}
       </div>
-      <div className="mt-2 flex justify-between text-[12px] font-mono font-bold uppercase text-black">
+      <div className="mt-2 flex justify-between gap-4 text-[12px] text-ink-muted">
         <span>{block.npsMinLabel || 'Not at all likely'}</span>
-        <span>{block.npsMaxLabel || 'Extremely likely'}</span>
+        <span className="text-right">{block.npsMaxLabel || 'Extremely likely'}</span>
       </div>
-      {(block.npsMinLabel || block.npsMaxLabel) && (
-        <div className="flex justify-between text-[12px] font-mono font-bold uppercase text-black sm:hidden">
-          <span>{block.npsMinLabel}</span>
-          <span>{block.npsMaxLabel}</span>
-        </div>
-      )}
     </div>
   )
 }
@@ -118,27 +129,32 @@ function LinearControl({ block, value, onChange }: { block: Block; value: number
   const max = block.linearMax ?? 5
   const nums = Array.from({ length: max }, (_, i) => i + 1)
   return (
-    <div>
-      <div className="flex flex-wrap gap-1.5">
-        <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(32px,1fr))] gap-2">
-          {nums.map((n) => (
+    <div className="max-w-xl">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(36px,1fr))] gap-1.5" role="radiogroup" aria-label={block.text || 'Linear scale'}>
+        {nums.map((n) => {
+          const selected = value === n
+          return (
             <button
               key={n}
               type="button"
+              role="radio"
+              aria-checked={selected}
               onClick={() => onChange(n)}
-              className={`aspect-square border-2 border-black text-[14px] font-black transition ${
-                value === n ? 'bg-[#ffe600] text-black shadow-[3px_3px_0px_#000]' : 'bg-white text-black hover:bg-neutral-100 shadow-[2px_2px_0px_#000]'
+              className={`aspect-square min-h-[40px] rounded-md border text-[14px] font-medium tabular-nums transition-colors ${
+                selected
+                  ? 'border-ink bg-ink text-canvas'
+                  : 'border-line bg-surface text-ink hover:border-line-strong hover:bg-subtle'
               }`}
             >
               {n}
             </button>
-          ))}
-        </div>
+          )
+        })}
       </div>
       {(block.linearMinLabel || block.linearMaxLabel) && (
-        <div className="mt-2 flex justify-between text-[12px] font-mono font-bold uppercase text-black">
+        <div className="mt-2 flex justify-between gap-4 text-[12px] text-ink-muted">
           <span>{block.linearMinLabel}</span>
-          <span>{block.linearMaxLabel}</span>
+          <span className="text-right">{block.linearMaxLabel}</span>
         </div>
       )}
     </div>
@@ -174,84 +190,93 @@ function ChoiceControl({
 
   const otherIndex = options.findIndex((o) => o.label === '__other__')
   const list = otherIndex >= 0 ? options.filter((_, i) => i !== otherIndex) : options
+  const otherLetter = String.fromCharCode(65 + list.length)
   const otherActive = Array.isArray(value) ? false : value === '__other__'
 
   return (
-    <div className="q-options space-y-2.5">
+    <div className="q-options max-w-xl space-y-2">
       {list.map((o, idx) => {
         const letter = String.fromCharCode(65 + idx)
-        return multiple ? (
+        const checked = isChecked(o.label)
+        return (
           <label
             key={o.id}
-            className={`q-option q-check-option flex w-fit cursor-pointer items-center gap-3 border-2 border-black px-4 py-3 transition font-bold ${
-              isChecked(o.label) ? 'bg-[#ffe600] text-black shadow-[4px_4px_0px_#000]' : 'bg-white text-black hover:bg-neutral-50 shadow-[2px_2px_0px_#000]'
+            className={`q-option ${multiple ? 'q-check-option' : 'q-multi-option'} flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-md border px-3.5 py-2.5 text-[15px] transition-colors focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-1 focus-within:ring-offset-surface ${
+              checked
+                ? 'border-ink bg-subtle font-medium text-ink'
+                : 'border-line bg-surface text-ink hover:border-line-strong hover:bg-subtle/60'
             }`}
             onClick={(e) => {
               if (preview) e.preventDefault()
             }}
           >
-            <span className="q-badge flex h-5 w-5 items-center justify-center border border-black bg-white font-mono text-[10px] font-black text-black shadow-[1px_1px_0px_#000]">
+            <span
+              className={`q-badge flex h-5 w-5 shrink-0 items-center justify-center rounded border font-mono text-[11px] font-medium transition-colors ${
+                checked
+                  ? 'border-ink bg-ink text-canvas'
+                  : 'border-line bg-canvas text-ink-muted'
+              }`}
+              aria-hidden="true"
+            >
               {letter}
             </span>
             <input
-              type="checkbox"
-              className="h-[18px] w-[18px] border-2 border-black accent-black"
-              checked={isChecked(o.label)}
-              onChange={() => toggle(o.label)}
+              type={multiple ? 'checkbox' : 'radio'}
+              name={multiple ? undefined : block.id}
+              className="sr-only"
+              checked={checked}
+              onChange={() => (multiple ? toggle(o.label) : onChange(o.label))}
               disabled={preview}
             />
-            <span className="q-label text-[15px]"><RichText text={o.label} /></span>
-          </label>
-        ) : (
-          <label
-            key={o.id}
-            className={`q-option q-multi-option flex w-fit cursor-pointer items-center gap-3 border-2 border-black px-4 py-3 transition font-bold ${
-              isChecked(o.label) ? 'bg-[#ffe600] text-black shadow-[4px_4px_0px_#000]' : 'bg-white text-black hover:bg-neutral-50 shadow-[2px_2px_0px_#000]'
-            }`}
-            onClick={(e) => {
-              if (preview) e.preventDefault()
-            }}
-          >
-            <span className="q-badge flex h-5 w-5 items-center justify-center border border-black bg-white font-mono text-[10px] font-black text-black shadow-[1px_1px_0px_#000]">
-              {letter}
+            <span className="q-label min-w-0 flex-1 leading-snug">
+              <RichText text={o.label} />
             </span>
-            <input
-              type="radio"
-              name={block.id}
-              className="h-[18px] w-[18px] border-2 border-black accent-black"
-              checked={isChecked(o.label)}
-              onChange={() => onChange(o.label)}
-              disabled={preview}
-            />
-            <span className="q-label text-[15px]"><RichText text={o.label} /></span>
+            <span
+              className={`flex h-4 w-4 shrink-0 items-center justify-center border transition-colors ${
+                multiple ? 'rounded-[3px]' : 'rounded-full'
+              } ${checked ? 'border-ink bg-ink text-canvas' : 'border-line-strong bg-transparent'}`}
+              aria-hidden="true"
+            >
+              {checked &&
+                (multiple ? (
+                  <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path d="M2.5 6.2 4.9 8.6 9.5 3.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <span className="h-1.5 w-1.5 rounded-full bg-canvas" />
+                ))}
+            </span>
           </label>
         )
       })}
       {block.allowOther && (
-        <div className="flex items-center gap-3">
-          {multiple ? (
-            <div className="flex w-fit items-center gap-3 border-2 border-black bg-white px-4 py-2.5 shadow-[2px_2px_0px_#000]">
-              <input type="checkbox" className="h-[18px] w-[18px] accent-black" disabled={preview} onChange={() => {}} />
-              <input
-                className="bg-transparent text-[15px] text-black font-bold outline-none placeholder:text-neutral-400"
-                placeholder="Other…"
-                onChange={(e) => {
-                  if (multiple) onChange([...(Array.isArray(value) ? value : []), e.target.value].filter(Boolean))
-                }}
-                disabled={preview}
-              />
-            </div>
-          ) : (
-            <div className="flex w-fit items-center gap-3 border-2 border-black bg-white px-4 py-2.5 shadow-[2px_2px_0px_#000]">
-              <input type="radio" className="h-[18px] w-[18px] accent-black" checked={otherActive} disabled={preview} onChange={() => {}} />
-              <input
-                className="bg-transparent text-[15px] text-black font-bold outline-none placeholder:text-neutral-400"
-                placeholder="Other…"
-                onChange={(e) => onChange(e.target.value)}
-                disabled={preview}
-              />
-            </div>
-          )}
+        <div
+          className={`flex min-h-[44px] w-full items-center gap-3 rounded-md border px-3.5 py-2 transition-colors focus-within:border-ink focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-1 focus-within:ring-offset-surface ${
+            otherActive ? 'border-ink bg-subtle' : 'border-line bg-surface hover:border-line-strong'
+          }`}
+        >
+          <span
+            className="q-badge flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line bg-canvas font-mono text-[11px] font-medium text-ink-muted"
+            aria-hidden="true"
+          >
+            {otherLetter}
+          </span>
+          <input
+            type="text"
+            aria-label="Other option"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-subtle"
+            placeholder="Other…"
+            onChange={(e) => {
+              if (multiple) {
+                const base = (Array.isArray(value) ? value : []).filter((v) => list.some((o) => o.label === v))
+                const v = e.target.value.trim()
+                onChange(v ? [...base, v] : base)
+              } else {
+                onChange(e.target.value)
+              }
+            }}
+            disabled={preview}
+          />
         </div>
       )}
     </div>
@@ -269,12 +294,12 @@ function DropdownControl({
 }) {
   const id = useId()
   return (
-    <div className="relative w-fit min-w-[240px]">
+    <div className="relative w-full max-w-xl">
       <select
         id={id}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full cursor-pointer appearance-none rounded-2xl border border-ink/20 bg-white dark:bg-white/10 px-4 py-3 pr-10 text-[15px] text-ink dark:text-white outline-none transition hover:border-ink/40 focus:border-ink"
+        className={`${INPUT_CLS} cursor-pointer appearance-none pr-10`}
       >
         <option value="" disabled>
           Select an option…
@@ -285,9 +310,9 @@ function DropdownControl({
           </option>
         ))}
       </select>
-      <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink/40 dark:text-white/40">
+      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true">
         <svg viewBox="0 0 16 16" className="h-4 w-4">
-          <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </span>
     </div>
@@ -308,19 +333,23 @@ function FileControl({
   const [tooBig, setTooBig] = useState(false)
 
   return (
-    <div>
+    <div className="max-w-xl">
       {value ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-ink/15 bg-ink/[0.02] dark:border-white/15 dark:bg-white/[0.04] px-4 py-3">
-          <span className="text-xl">📎</span>
-          <span className="flex-1 truncate text-[14px] text-ink/80 dark:text-white/80">{value.name}</span>
-          <span className="text-[12px] text-ink/40 dark:text-white/40">{(value.size / 1024).toFixed(1)} KB</span>
+        <div className="flex items-center gap-3 rounded-md border border-line bg-subtle/60 px-3.5 py-2.5">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{value.name}</span>
+          <span className="shrink-0 font-mono text-[12px] text-ink-muted tabular-nums">
+            {(value.size / 1024).toFixed(1)} KB
+          </span>
           <button
             type="button"
             onClick={() => {
               if (inputRef.current) inputRef.current.value = ''
               onChange(null)
             }}
-            className="text-[13px] font-medium text-brand-600 hover:underline"
+            className="text-[13px] font-medium text-danger hover:underline"
           >
             Remove
           </button>
@@ -329,10 +358,10 @@ function FileControl({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="flex w-fit items-center gap-2 rounded-2xl border-2 border-dashed border-ink/20 bg-ink/[0.02] dark:border-white/25 dark:bg-white/[0.04] px-5 py-3.5 text-[15px] font-medium text-ink/60 dark:text-white/60 transition hover:border-ink/40 hover:text-ink dark:hover:text-white"
+          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-surface px-4 py-3 text-[14px] font-medium text-ink-muted transition-colors hover:border-ink hover:bg-subtle/60 hover:text-ink"
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5">
-            <path d="M12 15V5m0 0L8 9m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+            <path d="M12 15V5m0 0L8 9m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           Upload a file
         </button>
@@ -354,16 +383,19 @@ function FileControl({
           onChange({ name: f.name, size: f.size })
         }}
       />
-      <p className="mt-2 text-[12px] text-ink/40 dark:text-white/40">
-        {block.fileTypes?.slice(0, 4).join(', ')} — up to {maxMb} MB
+      <p className="mt-1.5 text-[12px] text-ink-subtle">
+        {block.fileTypes?.slice(0, 4).join(', ')} · Up to {maxMb} MB
       </p>
-      {tooBig && <p className="mt-1 text-[12px] font-medium text-brand-600">That file is larger than {maxMb} MB.</p>}
+      {tooBig && (
+        <p className="mt-1 text-[12px] font-medium text-danger" role="alert">
+          File exceeds the {maxMb} MB limit.
+        </p>
+      )}
     </div>
   )
 }
 
 function SignatureControl({
-  block,
   value,
   onChange,
 }: {
@@ -386,12 +418,12 @@ function SignatureControl({
   }
 
   return (
-    <div>
+    <div className="max-w-xl">
       <div
         ref={padRef}
-        className={`relative h-44 w-full touch-none select-none cursor-crosshair overflow-hidden rounded-2xl border ${
-          drawing ? 'border-ink/40' : 'border-ink/20'
-        } bg-white dark:bg-white/10`}
+        className={`relative h-40 w-full touch-none select-none cursor-crosshair overflow-hidden rounded-md border bg-surface text-ink transition-colors ${
+          drawing ? 'border-ink' : 'border-line hover:border-line-strong'
+        }`}
         onPointerDown={(e) => {
           e.preventDefault()
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -417,17 +449,17 @@ function SignatureControl({
         }}
       >
         {visible.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-[14px] text-ink/25 dark:text-white/25">
-            Draw your signature above
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-[13px] text-ink-subtle">
+            Sign here with mouse or touch
           </div>
         )}
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full text-ink">
           {visible.map((s, i) => (
             <polyline
               key={i}
               fill="none"
-              stroke="#0b0f19"
-              strokeWidth="0.35"
+              stroke="currentColor"
+              strokeWidth="0.45"
               strokeLinecap="round"
               strokeLinejoin="round"
               points={s.points.map((p) => `${(p[0] * 100).toFixed(2)},${(p[1] * 100).toFixed(2)}`).join(' ')}
@@ -435,12 +467,12 @@ function SignatureControl({
           ))}
         </svg>
       </div>
-      <div className="mt-2 flex items-center justify-between px-1">
-        <span className="text-[12px] text-ink/35 dark:text-white/35">
-          {visible.length === 0 ? 'Use your mouse or finger to sign' : `${visible.length} stroke${visible.length === 1 ? '' : 's'}`}
+      <div className="mt-1.5 flex items-center justify-between text-[12px] text-ink-subtle">
+        <span>
+          {visible.length === 0 ? 'Draw your signature above' : `${visible.length} stroke${visible.length === 1 ? '' : 's'}`}
         </span>
         {strokes.length > 0 && (
-          <button type="button" onClick={() => onChange([])} className="text-[13px] font-medium text-brand-600 hover:underline">
+          <button type="button" onClick={() => onChange([])} className="font-medium text-danger hover:underline">
             Clear
           </button>
         )}
@@ -451,10 +483,10 @@ function SignatureControl({
 
 function ScoreControl({ value, count }: { value: number; count: number }) {
   return (
-    <div className="flex w-fit items-center gap-4 rounded-2xl border border-ink/15 bg-ink/[0.02] dark:border-white/15 dark:bg-white/[0.04] px-5 py-3">
-      <span className="text-4xl font-bold tabular-nums text-ink dark:text-white">{value}</span>
-      <span className="text-[13px] leading-tight text-ink/45 dark:text-white/45">
-        {count === 0 ? 'No questions selected' : count === 1 ? 'Based on 1 answer' : `Based on ${count} answers`}
+    <div className="inline-flex items-center gap-4 rounded-md border border-line bg-subtle/60 px-4 py-2.5">
+      <span className="text-3xl font-semibold tabular-nums text-ink">{value}</span>
+      <span className="text-[13px] leading-tight text-ink-muted">
+        {count === 0 ? 'No source questions' : count === 1 ? 'Based on 1 answer' : `Based on ${count} answers`}
       </span>
     </div>
   )
@@ -463,24 +495,29 @@ function ScoreControl({ value, count }: { value: number; count: number }) {
 function CsatControl({ block, value, onChange }: { block: Block; value: number | null; onChange: (v: number) => void }) {
   const nums = [1, 2, 3, 4, 5]
   return (
-    <div>
-      <div className="flex flex-wrap gap-1.5">
-        <div className="grid flex-1 grid-cols-5 gap-1.5">
-          {nums.map((n) => (
+    <div className="max-w-xl">
+      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={block.text || 'Customer satisfaction'}>
+        {nums.map((n) => {
+          const selected = value === n
+          return (
             <button
               key={n}
               type="button"
+              role="radio"
+              aria-checked={selected}
               onClick={() => onChange(n)}
-              className={`rounded-lg py-2.5 text-[13px] font-semibold transition ${
-                value === n ? 'bg-ink text-white shadow-md dark:bg-white dark:text-ink' : 'bg-ink/[0.05] text-ink dark:bg-white/10 dark:text-white/70 hover:bg-ink/10 dark:hover:bg-white/20'
+              className={`min-h-[42px] rounded-md border text-[14px] font-medium tabular-nums transition-colors ${
+                selected
+                  ? 'border-ink bg-ink text-canvas'
+                  : 'border-line bg-surface text-ink hover:border-line-strong hover:bg-subtle'
               }`}
             >
               {n}
             </button>
-          ))}
-        </div>
+          )
+        })}
       </div>
-      <div className="mt-2 flex justify-between text-[12px] text-ink/45 dark:text-white/45">
+      <div className="mt-2 flex justify-between text-[12px] text-ink-muted">
         <span>{block.csatMinLabel || 'Very unsatisfied'}</span>
         <span>{block.csatMaxLabel || 'Very satisfied'}</span>
       </div>
@@ -512,20 +549,21 @@ function MultiSelectControl({
     <div className="relative max-w-xl" ref={ref}>
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => {
           setOpen((v) => !v)
           setQuery('')
         }}
-        className="flex w-full min-h-[50px] cursor-pointer items-center gap-2 rounded-2xl border border-ink/20 bg-white dark:bg-white/10 px-3 py-2 text-left transition hover:border-ink/40"
+        className="flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-left transition-colors hover:border-line-strong"
       >
         {selected.length === 0 ? (
-          <span className="px-1 text-[15px] text-ink/35 dark:text-white/35">Select options</span>
+          <span className="text-[15px] text-ink-subtle">Select options…</span>
         ) : (
           <span className="flex flex-wrap gap-1.5">
             {selected.map((s) => (
               <span
                 key={s}
-                className="flex items-center gap-1 rounded-full bg-ink/[0.06] dark:bg-white/10 px-2.5 py-1 text-[12px] font-medium text-ink/80 dark:text-white/80"
+                className="inline-flex items-center gap-1 rounded border border-line bg-subtle px-2 py-0.5 text-[12px] font-medium text-ink"
               >
                 {s}
                 <button
@@ -534,10 +572,10 @@ function MultiSelectControl({
                     e.stopPropagation()
                     toggle(s)
                   }}
-                  className="text-ink/40 dark:text-white/40 hover:text-ink dark:hover:text-white"
+                  className="text-ink-muted hover:text-ink"
                   aria-label={`Remove ${s}`}
                 >
-                  ✕
+                  ×
                 </button>
               </span>
             ))}
@@ -545,37 +583,42 @@ function MultiSelectControl({
         )}
         <svg
           viewBox="0 0 16 16"
-          className={`ml-auto h-4 w-4 shrink-0 text-ink/40 dark:text-white/40 transition ${open ? 'rotate-180' : ''}`}
+          className={`ml-auto h-4 w-4 shrink-0 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
         >
-          <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-ink/15 bg-white dark:bg-white/10 shadow-pop">
-          <div className="border-b border-ink/[0.06] p-2">
+        <div className="animate-pop absolute left-0 right-0 top-full z-20 mt-1.5 overflow-hidden rounded-md border border-line bg-surface shadow-pop">
+          <div className="border-b border-line p-2">
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search options…"
-              className="w-full rounded-lg bg-ink/[0.04] dark:bg-white/[0.06] px-3 py-2 text-[13px] text-ink dark:text-white outline-none placeholder:text-ink/35 dark:placeholder:text-white/35"
+              placeholder="Filter options…"
+              className="w-full rounded border border-line bg-canvas px-2.5 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-subtle focus-visible:border-line-strong focus-visible:ring-1 focus-visible:ring-ink"
             />
           </div>
-          <div className="max-h-56 overflow-y-auto p-1.5">
-            {filtered.length === 0 && <div className="px-3 py-4 text-center text-[12px] text-ink/40 dark:text-white/40">No options match.</div>}
+          <div className="max-h-56 overflow-y-auto p-1">
+            {filtered.length === 0 && (
+              <div className="px-3 py-4 text-center text-[12px] text-ink-subtle">No options match.</div>
+            )}
             {filtered.map((o) => (
               <label
                 key={o.id}
-                className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 transition hover:bg-ink/[0.04] dark:hover:bg-white/[0.06]"
+                className="flex min-h-[38px] cursor-pointer items-center gap-2.5 rounded px-2.5 py-1.5 transition-colors hover:bg-subtle"
               >
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded accent-ink"
+                  className="h-4 w-4 rounded border-line-strong accent-ink"
                   checked={selected.includes(o.label)}
                   onChange={() => toggle(o.label)}
                 />
-                <span className="text-[14px] text-ink/85 dark:text-white/85"><RichText text={o.label} /></span>
+                <span className="text-[14px] text-ink">
+                  <RichText text={o.label} />
+                </span>
               </label>
             ))}
           </div>
@@ -624,39 +667,39 @@ function RankingControl({
         return (
           <div
             key={o.id}
-            className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 transition ${
-              placed ? 'border-ink/40 bg-ink/[0.03]' : 'border-ink/15 hover:border-ink/30'
+            className={`flex min-h-[44px] items-center gap-3 rounded-md border px-3 py-2 transition-colors ${
+              placed ? 'border-line-strong bg-subtle/60' : 'border-line bg-surface hover:border-line-strong'
             }`}
           >
             <span
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
-                placed ? 'bg-ink text-white' : 'bg-ink/[0.06] text-ink/40 dark:text-white/40'
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border font-mono text-[12px] font-medium tabular-nums ${
+                placed ? 'border-ink bg-ink text-canvas' : 'border-line bg-canvas text-ink-subtle'
               }`}
             >
               {rank ?? '·'}
             </span>
-            <span className="flex-1 text-[15px] text-ink/85 dark:text-white/85"><RichText text={o.label} /></span>
+            <span className="min-w-0 flex-1 text-[15px] text-ink">
+              <RichText text={o.label} />
+            </span>
             <button
               type="button"
               disabled={!placed}
-              onClick={() => {
-                const i = order.indexOf(o.label)
-                move(i, -1)
-              }}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-ink/40 dark:text-white/40 transition hover:bg-ink/[0.05] hover:text-ink dark:hover:text-white disabled:opacity-20"
-              aria-label="Move up"
+              onClick={() => move(order.indexOf(o.label), -1)}
+              className="flex h-8 w-8 items-center justify-center rounded text-ink-muted transition-colors hover:bg-subtle hover:text-ink disabled:opacity-25"
+              aria-label={`Move ${o.label} up`}
             >
               ↑
             </button>
             <button
               type="button"
               onClick={() => select(o.label)}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                placed ? 'text-ink/40 dark:text-white/40 hover:bg-ink/[0.05]' : 'bg-ink text-white hover:bg-black'
+              className={`rounded border px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                placed
+                  ? 'border-line bg-surface text-ink-muted hover:text-ink'
+                  : 'border-ink bg-ink text-canvas hover:opacity-90'
               }`}
-              title={placed ? 'Move to end' : 'Add to ranking'}
             >
-              {placed ? '→ end' : '+ rank'}
+              {placed ? 'To end' : 'Rank'}
             </button>
           </div>
         )
@@ -680,28 +723,29 @@ function MatrixControl({
   const current = value && typeof value === 'object' ? value : {}
 
   return (
-    <div className="max-w-xl overflow-x-auto">
+    <div className="max-w-xl overflow-x-auto rounded-md border border-line bg-surface">
       <table className="w-full border-collapse">
         <thead>
-          <tr>
-            <th className="p-2" />
+          <tr className="border-b border-line bg-subtle/60">
+            <th className="p-2.5" />
             {columns.map((c) => (
-              <th key={c} className="p-2 text-center text-[13px] font-semibold text-ink/70 dark:text-white/70">
+              <th key={c} className="p-2.5 text-center text-[12px] font-medium text-ink-muted">
                 {c}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-line">
           {rows.map((row) => (
             <tr key={row}>
-              <td className="p-2 text-[15px] text-ink/85 dark:text-white/85">{row}</td>
+              <td className="p-2.5 text-[14px] text-ink">{row}</td>
               {columns.map((col) => (
-                <td key={col} className="p-2 text-center">
+                <td key={col} className="p-2.5 text-center">
                   <input
                     type="radio"
                     name={`matrix-${block.id}-${row}`}
-                    className="h-4 w-4 accent-ink"
+                    aria-label={`${row}: ${col}`}
+                    className="h-4 w-4 cursor-pointer accent-ink"
                     checked={current[row] === col}
                     onChange={() => onChange({ ...current, [row]: col })}
                   />
@@ -721,13 +765,21 @@ export function FieldControl({
   onChange,
   preview = false,
   formSettings,
+  inputId,
+  hasError,
+  errorId,
 }: {
   block: Block
   value: AnswerValue
   onChange: (v: AnswerValue) => void
   preview?: boolean
   formSettings?: FormSettings
+  inputId?: string
+  hasError?: boolean
+  errorId?: string
 }) {
+  const errProps = hasError ? { 'aria-invalid': true as const, 'aria-describedby': errorId } : {}
+
   switch (block.type) {
     case 'shortText':
     case 'email':
@@ -735,43 +787,54 @@ export function FieldControl({
     case 'link':
       return (
         <input
+          id={inputId}
           type={block.type === 'email' ? 'email' : block.type === 'phone' ? 'tel' : block.type === 'link' ? 'url' : 'text'}
+          spellCheck={block.type === 'email' || block.type === 'link' ? false : undefined}
+          autoComplete={block.type === 'email' ? 'email' : block.type === 'phone' ? 'tel' : block.type === 'link' ? 'url' : 'off'}
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={block.placeholder ?? (block.type === 'email' ? 'you@example.com' : block.type === 'link' ? 'https://…' : 'Type your answer')}
+          placeholder={block.placeholder ?? (block.type === 'email' ? 'you@example.com' : block.type === 'link' ? 'https://…' : 'Your answer…')}
           disabled={preview}
-          className="w-full max-w-xl border-2 border-black bg-white px-4 py-3 text-[15px] font-bold text-black outline-none transition placeholder:text-neutral-400 shadow-[3px_3px_0px_#000] focus:shadow-[5px_5px_0px_#000]"
+          className={`${INPUT_CLS} ${hasError ? 'border-danger' : ''}`}
+          {...errProps}
         />
       )
     case 'number':
       return (
         <input
+          id={inputId}
           type="number"
+          inputMode="decimal"
           value={value === null || value === undefined ? '' : String(value)}
           onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
           placeholder={block.placeholder ?? '0'}
-          className="w-full max-w-xl border-2 border-black bg-white px-4 py-3 text-[15px] font-bold text-black outline-none transition placeholder:text-neutral-400 shadow-[3px_3px_0px_#000] focus:shadow-[5px_5px_0px_#000]"
+          className={`${INPUT_CLS} tabular-nums ${hasError ? 'border-danger' : ''}`}
+          {...errProps}
         />
       )
     case 'date':
     case 'time':
       return (
         <input
+          id={inputId}
           type={block.type}
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full max-w-xl border-2 border-black bg-white px-4 py-3 text-[15px] font-bold text-black outline-none transition shadow-[3px_3px_0px_#000] focus:shadow-[5px_5px_0px_#000]"
+          className={`${INPUT_CLS} tabular-nums ${hasError ? 'border-danger' : ''}`}
+          {...errProps}
         />
       )
     case 'longText':
       return (
         <textarea
-          rows={value ? Math.max(2, Math.min(6, String(value).split('\n').length + 1)) : 2}
+          id={inputId}
+          rows={value ? Math.max(3, Math.min(8, String(value).split('\n').length + 1)) : 3}
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={block.placeholder ?? 'Write a longer answer…'}
+          placeholder={block.placeholder ?? 'Write your answer…'}
           disabled={preview}
-          className="w-full max-w-xl border-2 border-black bg-white px-4 py-3 text-[15px] font-bold leading-relaxed text-black outline-none transition placeholder:text-neutral-400 shadow-[3px_3px_0px_#000] focus:shadow-[5px_5px_0px_#000]"
+          className={`${INPUT_CLS} leading-relaxed ${hasError ? 'border-danger' : ''}`}
+          {...errProps}
         />
       )
     case 'rating':
@@ -817,8 +880,6 @@ export function FieldControl({
       return (
         <PaymentControl
           block={block}
-          value={value}
-          onChange={(v) => onChange(v)}
           formSettings={formSettings}
         />
       )
@@ -844,56 +905,64 @@ function AddressControl({
 }) {
   const addr: AddressValue = value ?? { street: '', apt: '', city: '', state: '', zip: '', country: '' }
   const set = (patch: Partial<AddressValue>) => onChange({ ...addr, ...patch })
-  const cls = 'w-full rounded-xl border border-ink/20 bg-white dark:bg-white/10 px-3 py-2.5 text-[15px] text-ink dark:text-white outline-none transition placeholder:text-ink/35 dark:placeholder:text-white/35 hover:border-ink/40 focus:border-ink focus:ring-4 focus:ring-ink/[0.06]'
   return (
-    <div className="flex max-w-xl flex-col gap-2.5">
+    <div className="flex max-w-xl flex-col gap-2">
       <input
         type="text"
+        autoComplete="street-address"
         placeholder="Street address"
         value={addr.street}
         onChange={(e) => set({ street: e.target.value })}
-        className={cls}
+        className={INPUT_CLS}
       />
       {block.addressIncludeApt !== false && (
         <input
           type="text"
-          placeholder="Apt, suite, unit (optional)"
+          placeholder="Apt, suite, or unit (optional)"
           value={addr.apt ?? ''}
           onChange={(e) => set({ apt: e.target.value })}
-          className={cls}
+          className={INPUT_CLS}
         />
       )}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input
           type="text"
+          autoComplete="address-level2"
           placeholder="City"
           value={addr.city}
           onChange={(e) => set({ city: e.target.value })}
-          className={cls}
+          className={INPUT_CLS}
         />
         <input
           type="text"
+          autoComplete="address-level1"
           placeholder="State / Province"
           value={addr.state}
           onChange={(e) => set({ state: e.target.value })}
-          className={cls}
+          className={INPUT_CLS}
         />
       </div>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input
           type="text"
-          placeholder="Zip / Postal code"
+          autoComplete="postal-code"
+          placeholder="Postal code"
           value={addr.zip}
           onChange={(e) => set({ zip: e.target.value })}
-          className={cls}
+          className={INPUT_CLS}
         />
         <select
           value={addr.country}
+          autoComplete="country-name"
           onChange={(e) => set({ country: e.target.value })}
-          className={`${cls} cursor-pointer`}
+          className={`${INPUT_CLS} cursor-pointer`}
         >
           <option value="">Country</option>
-          {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          {COUNTRIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
         </select>
       </div>
     </div>
@@ -902,77 +971,50 @@ function AddressControl({
 
 function PaymentControl({
   block,
-  value,
-  onChange,
   formSettings,
 }: {
   block: Block
-  value: AnswerValue
-  onChange: (val: AnswerValue) => void
   formSettings?: FormSettings
 }) {
+  const provider = formSettings?.paymentProvider === 'razorpay' ? 'razorpay' : 'stripe'
+  const providerLabel = provider === 'razorpay' ? 'Razorpay' : 'Stripe'
+  const hasKey =
+    provider === 'razorpay'
+      ? Boolean(formSettings?.razorpayKeyId?.trim())
+      : Boolean(formSettings?.stripePublishableKey?.trim())
   const amountStr =
     typeof formSettings?.paymentAmount === 'number'
-      ? `${Number(formSettings.paymentAmount).toFixed(2)} ${(formSettings.paymentCurrency ?? 'USD').toUpperCase()}`
+      ? `${Number(formSettings.paymentAmount).toFixed(2)} ${(formSettings.paymentCurrency ?? (provider === 'razorpay' ? 'INR' : 'USD')).toUpperCase()}`
       : null
 
-  const isPaid = Boolean(value && typeof value === 'object' && 'paid' in value && (value as PaymentValue).paid)
-
   return (
-    <div className="max-w-xl border-2 border-black bg-white p-5 shadow-[4px_4px_0px_#000]">
-      <div className="flex items-center justify-between">
+    <div className="max-w-xl rounded-md border border-line bg-subtle/40 p-4">
+      <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center border-2 border-black bg-[#ffe600] text-black shadow-[1px_1px_0px_#000]">
-            <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
-              <rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" strokeWidth="2" />
-              <path d="M2 10h20" stroke="currentColor" strokeWidth="2" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-muted">
+            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" strokeWidth="1.75" />
+              <path d="M2 10h20" stroke="currentColor" strokeWidth="1.75" />
             </svg>
           </span>
           <div>
-            <div className="text-[14px] font-black uppercase text-black">
-              {block.text || 'Payment'}
-            </div>
-            <div className="text-[12px] font-mono font-bold text-neutral-600">
-              {amountStr ? `${amountStr} — ${formSettings?.paymentDescription || 'Secure payment via Stripe'}` : 'Stripe payment'}
+            <div className="text-[14px] font-medium text-ink">{block.text || 'Payment'}</div>
+            <div className="text-[12px] text-ink-muted">
+              {formSettings?.paymentDescription || `One-time payment via ${providerLabel}`}
             </div>
           </div>
         </div>
         {amountStr && (
-          <span className="border-2 border-black bg-[#5ce1e6] px-3 py-1 font-mono text-[12px] font-black text-black shadow-[2px_2px_0px_#000]">
+          <span className="shrink-0 rounded border border-line bg-surface px-2.5 py-1 font-mono text-[12px] font-medium tabular-nums text-ink">
             {amountStr}
           </span>
         )}
       </div>
 
-      <div className="mt-4 pt-4 border-t-2 border-black">
-        {formSettings?.stripePublishableKey ? (
-          isPaid ? (
-            <div className="flex items-center gap-2 border-2 border-black bg-[#00ef84] px-4 py-3 text-[14px] font-black text-black shadow-[3px_3px_0px_#000]">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className="h-5 w-5">
-                <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              PAYMENT COMPLETED ({amountStr})
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="border-2 border-black bg-white px-3 py-2 text-[13px] font-mono font-bold text-black shadow-[2px_2px_0px_#000] flex items-center justify-between">
-                <span>•••• •••• •••• 4242</span>
-                <span className="text-[12px] text-neutral-500">12/28 · CVC</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onChange({ paid: true, amount: formSettings.paymentAmount, currency: formSettings.paymentCurrency, at: Date.now() })}
-                className="w-full border-2 border-black bg-[#ffe600] py-2.5 text-[14px] font-black uppercase text-black shadow-[3px_3px_0px_#000] hover:bg-[#facc15] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
-              >
-                PAY {amountStr ?? 'NOW'} ⚡
-              </button>
-            </div>
-          )
-        ) : (
-          <div className="border-2 border-black bg-amber-100 p-3 font-mono text-xs font-bold text-black shadow-[2px_2px_0px_#000]">
-            ⚠ Payment key not configured yet. Set your Stripe Publishable Key in block settings (gear icon) or Form settings → Integrations.
-          </div>
-        )}
+      <div className="mt-3 rounded border border-line bg-surface px-3 py-2.5 text-[12px] leading-relaxed text-ink-muted">
+        {hasKey
+          ? `Payment collection requires a connected ${providerLabel} order/checkout backend endpoint. No card is charged in this preview.`
+          : `${providerLabel} is not configured for this form yet. Add your ${provider === 'razorpay' ? 'Razorpay Key ID' : 'Stripe publishable key'} in Design → Integrations.`}
       </div>
     </div>
   )

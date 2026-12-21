@@ -140,8 +140,12 @@ export interface FormSettings {
   closedAt?: number
   /** Email address to notify on new submission (requires server SMTP config) */
   emailNotifyTo?: string
+  /** Active payment provider for payment blocks */
+  paymentProvider?: 'stripe' | 'razorpay'
   /** Stripe publishable key for payment block */
   stripePublishableKey?: string
+  /** Razorpay Key ID (rzp_live_… / rzp_test_…) for payment block */
+  razorpayKeyId?: string
   /** Payment amount in standard currency units (e.g. 10.00 or 25, adjustable with decimals) */
   paymentAmount?: number
   /** Payment currency (ISO 4217, e.g. 'usd') */

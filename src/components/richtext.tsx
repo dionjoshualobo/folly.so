@@ -4,15 +4,6 @@ export { markdownToHtml, htmlToMarkdown } from '../lib/richtext.ts'
 export function RichText({ text }: { text: string }) {
   if (!text) return null
 
-  // Supports Markdown & inline HTML formatting:
-  // 1. Markdown Links: [label](url)
-  // 2. HTML Links: <a href="url">label</a>
-  // 3. Bold: **text**, <b>text</b>, <strong>text</strong>
-  // 4. Strikethrough: ~~text~~, <s>text</s>, <del>text</del>, <strike>text</strike>
-  // 5. Code: `code`, <code>code</code>
-  // 6. Underline: <u>text</u>, __text__
-  // 7. Highlight: <mark>text</mark>, ==text==
-  // 8. Italic: *text*, _text_, <i>text</i>, <em>text</em>
   const regex = /(\[[^\]]+\]\([^)]+\)|<a\b[^>]*href=["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>|\*\*[^*]+\*\*|<b\b[^>]*>[\s\S]*?<\/b>|<strong\b[^>]*>[\s\S]*?<\/strong>|~~[^~]+~~|<s\b[^>]*>[\s\S]*?<\/s>|<del\b[^>]*>[\s\S]*?<\/del>|<strike\b[^>]*>[\s\S]*?<\/strike>|`[^`]+`|<code\b[^>]*>[\s\S]*?<\/code>|<u\b[^>]*>[\s\S]*?<\/u>|__[^_]+__|==[^=]+==|<mark\b[^>]*>[\s\S]*?<\/mark>|\*[^*]+\*|<i\b[^>]*>[\s\S]*?<\/i>|<em\b[^>]*>[\s\S]*?<\/em>)/gi
   const parts: ReactNode[] = []
   let last = 0
@@ -46,7 +37,7 @@ export function RichText({ text }: { text: string }) {
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="text-black font-bold underline decoration-2 underline-offset-2 hover:bg-[#ffe600] transition-colors"
+          className="font-medium underline decoration-line-strong underline-offset-2 transition-colors hover:decoration-ink"
         >
           {label}
         </a>,
@@ -62,80 +53,80 @@ export function RichText({ text }: { text: string }) {
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="text-black font-bold underline decoration-2 underline-offset-2 hover:bg-[#ffe600] transition-colors"
+          className="font-medium underline decoration-line-strong underline-offset-2 transition-colors hover:decoration-ink"
         >
           {label}
         </a>,
       )
     } else if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
-        <strong key={key++} className="font-black text-current">
+        <strong key={key++} className="font-semibold text-current">
           {token.slice(2, -2)}
         </strong>,
       )
     } else if ((lower.startsWith('<b') && lower.endsWith('</b>')) || (lower.startsWith('<strong') && lower.endsWith('</strong>'))) {
       parts.push(
-        <strong key={key++} className="font-black text-current">
+        <strong key={key++} className="font-semibold text-current">
           {getInner(token)}
         </strong>,
       )
     } else if (token.startsWith('~~') && token.endsWith('~~')) {
       parts.push(
-        <span key={key++} className="line-through decoration-2 opacity-75">
+        <span key={key++} className="line-through opacity-70">
           {token.slice(2, -2)}
         </span>,
       )
     } else if (lower.startsWith('<s') || lower.startsWith('<del') || lower.startsWith('<strike')) {
       parts.push(
-        <span key={key++} className="line-through decoration-2 opacity-75">
+        <span key={key++} className="line-through opacity-70">
           {getInner(token)}
         </span>,
       )
     } else if (token.startsWith('`') && token.endsWith('`')) {
       parts.push(
-        <code key={key++} className="border border-black bg-[#ffe600]/30 px-1.5 py-0.5 font-mono text-[0.88em] font-bold text-black">
+        <code key={key++} className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[0.86em] font-medium text-ink">
           {token.slice(1, -1)}
         </code>,
       )
     } else if (lower.startsWith('<code') && lower.endsWith('</code>')) {
       parts.push(
-        <code key={key++} className="border border-black bg-[#ffe600]/30 px-1.5 py-0.5 font-mono text-[0.88em] font-bold text-black">
+        <code key={key++} className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[0.86em] font-medium text-ink">
           {getInner(token)}
         </code>,
       )
     } else if (lower.startsWith('<u') && lower.endsWith('</u>')) {
       parts.push(
-        <u key={key++} className="underline underline-offset-3 decoration-2">
+        <u key={key++} className="underline underline-offset-2">
           {getInner(token)}
         </u>,
       )
     } else if (token.startsWith('__') && token.endsWith('__')) {
       parts.push(
-        <u key={key++} className="underline underline-offset-3 decoration-2">
+        <u key={key++} className="underline underline-offset-2">
           {token.slice(2, -2)}
         </u>,
       )
     } else if (lower.startsWith('<mark') && lower.endsWith('</mark>')) {
       parts.push(
-        <mark key={key++} className="bg-[#ffe600] text-black font-bold px-1 border border-black shadow-[1px_1px_0px_#000]">
+        <mark key={key++} className="rounded-[3px] bg-mark px-1 text-[#171614]">
           {getInner(token)}
         </mark>,
       )
     } else if (token.startsWith('==') && token.endsWith('==')) {
       parts.push(
-        <mark key={key++} className="bg-[#ffe600] text-black font-bold px-1 border border-black shadow-[1px_1px_0px_#000]">
+        <mark key={key++} className="rounded-[3px] bg-mark px-1 text-[#171614]">
           {token.slice(2, -2)}
         </mark>,
       )
     } else if (token.startsWith('*') && token.endsWith('*')) {
       parts.push(
-        <em key={key++} className="italic font-serif">
+        <em key={key++} className="italic">
           {token.slice(1, -1)}
         </em>,
       )
     } else if ((lower.startsWith('<i') && lower.endsWith('</i>')) || (lower.startsWith('<em') && lower.endsWith('</em>'))) {
       parts.push(
-        <em key={key++} className="italic font-serif">
+        <em key={key++} className="italic">
           {getInner(token)}
         </em>,
       )

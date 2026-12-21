@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { AnswerValue, Block, Form } from '../types'
 import { uid } from '../types'
 import { useForms } from '../store'
-import { blockVisible, computeScore, computeTotalQuizScore, formatWhen, getPageJumpTarget, getQuestionLabel, pipeText, splitBlocksByPage, splitIntoPages } from '../lib/logic'
+import { blockVisible, computeScore, computeTotalQuizScore, getPageJumpTarget, getQuestionLabel, pipeText, splitBlocksByPage } from '../lib/logic'
 import { rowLayout, resolveRow } from '../lib/layout'
 import { embedInfo } from '../lib/embed'
 import { FieldControl, getDefaultValue, isFilled } from '../components/fields'
@@ -22,13 +22,13 @@ function slugify(text: string): string {
 
 function notFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white px-6 text-center">
-      <LogoMark className="h-10 w-10" />
-      <h1 className="text-2xl font-bold text-ink">This form is unavailable</h1>
-      <p className="max-w-sm text-[15px] text-ink/50">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas px-6 text-center text-ink">
+      <LogoMark className="h-9 w-9 text-sm" />
+      <h1 className="text-2xl font-semibold tracking-tight">This form is unavailable</h1>
+      <p className="max-w-sm text-[15px] text-ink-muted">
         It may have been deleted, or the link is missing a few characters.
       </p>
-      <Link to="/" className="text-sm font-semibold text-brand-600 hover:underline">
+      <Link to="/" className="text-sm font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
         ← Back to Folly
       </Link>
     </div>
@@ -54,46 +54,43 @@ function BlockView({
     color: block.textColor,
     backgroundColor: block.bgColor,
   }
-  const blockCardCls = (block.cardBorder || block.bgColor)
-    ? 'border-2 border-black p-4 sm:p-5 shadow-[4px_4px_0px_#000] my-2'
-    : ''
+  const blockCardCls =
+    block.cardBorder || block.bgColor ? 'rounded-md border border-line p-4 sm:p-5 my-1' : ''
 
   const renderContent = () => {
     if (block.type === 'heading' || block.type === 'heading2' || block.type === 'heading3' || block.type === 'label') {
       const cls =
         block.type === 'label'
-          ? 'text-[13px] font-bold uppercase tracking-wide opacity-60'
+          ? 'text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted'
           : block.type === 'heading3'
-            ? 'text-[19px] font-semibold leading-snug'
+            ? 'text-[18px] font-semibold leading-snug text-ink'
             : block.type === 'heading2'
-              ? 'text-[24px] font-semibold leading-snug'
-              : ''
+              ? 'text-[22px] font-semibold leading-snug text-ink'
+              : 'text-[26px] font-semibold leading-tight tracking-tight text-ink'
       return (
-        <div className={`py-1 ${cls}`}>
-          <RichText
-            text={pipeText(block.text, answers, form.blocks, form.settings.hiddenFields)}
-          />
+        <div className={`py-0.5 ${cls}`}>
+          <RichText text={pipeText(block.text, answers, form.blocks, form.settings.hiddenFields)} />
         </div>
       )
     }
     if (block.type === 'divider') {
-      return <hr className="my-2 h-px w-full border-0 bg-current opacity-15" />
+      return <hr className="my-2 h-px w-full border-0 bg-line" />
     }
     if (block.type === 'embed') {
       const info = embedInfo(block.embedUrl)
       if (!info) return null
       return (
         <div className="py-1">
-          <div className="aspect-video w-full max-w-xl overflow-hidden rounded-2xl border border-black/10">
+          <div className="aspect-video w-full max-w-xl overflow-hidden rounded-md border border-line">
             <iframe src={info.src} title={block.text || info.provider} className="h-full w-full" allowFullScreen />
           </div>
-          {block.text && <p className="mt-2 text-[13px] opacity-60">{block.text}</p>}
+          {block.text && <p className="mt-2 text-[13px] text-ink-muted">{block.text}</p>}
         </div>
       )
     }
     if (block.type === 'paragraph') {
       return (
-        <p className="text-[18px] leading-relaxed">
+        <p className="text-[15px] leading-relaxed text-ink-muted">
           <RichText text={pipeText(block.text, answers, form.blocks, form.settings.hiddenFields)} />
         </p>
       )
@@ -103,21 +100,19 @@ function BlockView({
         <div className="py-1">
           {block.imageUrl ? (
             <div>
-              <img src={block.imageUrl} alt={block.text || 'image'} className="max-h-[340px] w-fit rounded-2xl border border-black/5" />
-              {block.imageCaption && <p className="mt-2 text-[13px] italic">{block.imageCaption}</p>}
+              <img src={block.imageUrl} alt={block.text || 'Form image'} className="max-h-[340px] w-auto rounded-md border border-line" />
+              {block.imageCaption && <p className="mt-2 text-[13px] text-ink-muted">{block.imageCaption}</p>}
             </div>
           ) : (
-            <div className="flex h-28 w-full max-w-md items-center justify-center rounded-2xl border border-dashed border-black/20 text-sm">
+            <div className="flex h-28 w-full max-w-md items-center justify-center rounded-md border border-dashed border-line-strong text-sm text-ink-subtle">
               Image
             </div>
           )}
         </div>
       )
     }
-    if (block.type === 'pageBreak') return null
-    if (block.type === 'thankYou') return null
+    if (block.type === 'pageBreak' || block.type === 'thankYou') return null
 
-    const questionStyle = block.type === 'longText' ? 'text-[20px]' : 'text-[19px]'
     const visibleIndex = (() => {
       let n = -1
       for (const b of form.blocks) {
@@ -129,6 +124,10 @@ function BlockView({
       return n
     })()
     const qNum = visibleIndex >= 0 ? visibleIndex + 1 : null
+    const inputId = `q-input-${block.id}`
+    const errorId = `q-err-${block.id}`
+    const errorMsg = errors[block.id]
+
     const questionCls = [
       'tally-question',
       'q',
@@ -144,27 +143,43 @@ function BlockView({
 
     return (
       <div
-        className={`${questionCls} py-1`}
+        className={`${questionCls} py-0.5`}
         data-q={qNum ?? undefined}
         data-block-id={block.id}
         data-block-type={block.type}
       >
-        <label className={`mb-2.5 block font-medium leading-snug ${questionStyle}`}>
-          <span className="mr-1.5 inline-block text-[14px] font-normal text-ink/35 align-1">
-            {form.settings.showProgress && qNum ? `${qNum}.` : ''}
-          </span>
+        <label htmlFor={inputId} className="mb-2 block text-[16px] font-medium leading-snug text-ink">
+          {form.settings.showProgress && qNum && (
+            <span className="mr-2 font-mono text-[13px] font-normal tabular-nums text-ink-subtle">
+              {qNum}.
+            </span>
+          )}
           <RichText text={pipeText(block.text || getQuestionLabel(block), answers, form.blocks, form.settings.hiddenFields)} />
-          {block.required && <span className="ml-1 text-brand-500">*</span>}
+          {block.required && (
+            <span className="ml-1 text-danger" aria-label="required">
+              *
+            </span>
+          )}
         </label>
+        {block.helpText && (
+          <p className="mb-2.5 text-[13px] leading-relaxed text-ink-muted">{block.helpText}</p>
+        )}
         <div onClick={(e) => e.stopPropagation()}>
           <FieldControl
             block={block}
+            inputId={inputId}
+            hasError={Boolean(errorMsg)}
+            errorId={errorMsg ? errorId : undefined}
             value={block.type === 'score' ? computeScore(block, answers, form.blocks) : (answers[block.id] ?? getDefaultValue(block))}
             onChange={(v) => onChange(block.id, v)}
             formSettings={form.settings}
           />
         </div>
-        {errors[block.id] && <p className="mt-1.5 text-[13px] font-medium text-brand-600">{errors[block.id]}</p>}
+        {errorMsg && (
+          <p id={errorId} role="alert" className="mt-1.5 text-[13px] font-medium text-danger">
+            {errorMsg}
+          </p>
+        )}
       </div>
     )
   }
@@ -210,8 +225,8 @@ export default function PublicForm() {
     s.forms.find(
       (f) =>
         f.id === formId ||
-        (f.settings?.slug && f.settings.slug.trim().toLowerCase() === formId.trim().toLowerCase())
-    )
+        (f.settings?.slug && f.settings.slug.trim().toLowerCase() === formId.trim().toLowerCase()),
+    ),
   )
   const addSubmission = useForms((s) => s.addSubmission)
   const ensureForm = useForms((s) => s.ensureForm)
@@ -224,13 +239,9 @@ export default function PublicForm() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const attemptRef = useRef<{ id: string; key: string } | null>(null)
-  // True from the moment a submit starts until it fails (or the form changes).
-  // A ref, not state, so the keyboard shortcut handler always reads the
-  // current value: no second submission and no edits while saving.
   const lockRef = useRef(false)
   const activeFormRef = useRef(formId)
   activeFormRef.current = formId
-  const [visited, setVisited] = useState(false)
   const [formFailed, setFormFailed] = useState(false)
   const [passwordInput, setPasswordInput] = useState('')
   const [passwordError, setPasswordError] = useState(false)
@@ -260,14 +271,9 @@ export default function PublicForm() {
   })
 
   useEffect(() => {
-    setVisited(true)
-  }, [])
-
-  useEffect(() => {
     const qParams = getUrlQueryParams()
     let initialAnswers: Record<string, AnswerValue> = {}
 
-    // Restore draft from localStorage if available
     try {
       const draftKey = form?.id || formId
       const draft = localStorage.getItem(`folly_draft_${draftKey}`) || localStorage.getItem(`folly_draft_${formId}`)
@@ -287,29 +293,24 @@ export default function PublicForm() {
       }
     }
 
-    // Capture incoming URL query parameters into answers for metadata/telemetry
     for (const [key, val] of Object.entries(qParams)) {
       if (initialAnswers[key] === undefined) {
         initialAnswers[key] = val
       }
     }
 
-    // Pre-fill matching question fields (by block ID, block type, or question text)
     if (form?.blocks) {
       for (const [key, val] of Object.entries(qParams)) {
         const normalizedKey = slugify(key)
         for (const block of form.blocks) {
           if (NON_ANSWER_TYPES.includes(block.type)) continue
-
           const isIdMatch = block.id === key
           const isTypeMatch = block.type.toLowerCase() === key.toLowerCase()
           const blockSlug = slugify(block.text || getQuestionLabel(block))
           const isTextMatch = blockSlug === normalizedKey || (normalizedKey === 'name' && blockSlug.includes('name'))
-
           if (isIdMatch || isTypeMatch || isTextMatch) {
             if (block.type === 'checkbox' || block.allowMultiple) {
-              const items = val.split(',').map((s) => s.trim())
-              initialAnswers[block.id] = items
+              initialAnswers[block.id] = val.split(',').map((s) => s.trim())
             } else {
               initialAnswers[block.id] = val
             }
@@ -328,7 +329,6 @@ export default function PublicForm() {
     lockRef.current = false
   }, [formId, form?.id, form?.settings.hiddenFields])
 
-  // Persist response draft to localStorage
   useEffect(() => {
     const draftKey = form?.id || formId
     if (submitted || !draftKey || Object.keys(answers).length === 0) return
@@ -337,7 +337,6 @@ export default function PublicForm() {
     } catch {}
   }, [answers, submitted, form?.id, formId])
 
-  // Emit auto-resize height messages to embedding parent windows
   useEffect(() => {
     if (typeof window === 'undefined') return
     const sendHeight = () => {
@@ -352,19 +351,16 @@ export default function PublicForm() {
         )
       }
     }
-
     sendHeight()
     window.addEventListener('resize', sendHeight)
     const observer = new MutationObserver(sendHeight)
     observer.observe(document.body, { childList: true, subtree: true, attributes: true })
-
     return () => {
       window.removeEventListener('resize', sendHeight)
       observer.disconnect()
     }
   }, [form?.id, currentPage, answers, submitted])
 
-  // Keyboard shortcuts: Ctrl/Cmd+Enter to advance or submit, A-Z hotkeys for choice options
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -413,7 +409,6 @@ export default function PublicForm() {
     }
     const css = form?.settings.customCss?.trim()
     if (css) injectedCss += css
-
     if (!injectedCss) return
     const el = document.createElement('style')
     el.setAttribute('data-folly-custom-css', '')
@@ -427,43 +422,48 @@ export default function PublicForm() {
   if (formFailed) return notFound()
 
   if (!form) {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-ink/40">Loading…</div>
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-ink-muted">
+        Loading…
+      </div>
+    )
   }
 
   const theme = form.settings.theme
   const font = themeFont(theme.font)
-  const accent = theme.button
   const dark = theme.darkMode
 
   const isClosedByDate = Boolean(form.settings.closedAt && Date.now() > form.settings.closedAt)
   const isClosedByLimit = Boolean(
     form.settings.maxResponses &&
       form.settings.maxResponses > 0 &&
-      (form.submissionCount !== undefined ? form.submissionCount >= form.settings.maxResponses : false)
+      (form.submissionCount !== undefined ? form.submissionCount >= form.settings.maxResponses : false),
   )
   const isClosed = isClosedByDate || isClosedByLimit
 
+  const pageShellStyle: React.CSSProperties = {
+    background: theme.background || (dark ? '#111214' : '#faf9f5'),
+    fontFamily: font,
+  }
+
   if (isClosed) {
     return (
-      <div
-        className={`tally-app flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center ${dark ? 'dark' : ''}`}
-        style={{ background: theme.background, fontFamily: font, color: dark ? '#f5f5f5' : '#0b0f19' }}
-      >
-        <div className="w-full max-w-md rounded-3xl border border-ink/10 bg-white dark:bg-white/5 p-8 shadow-sm">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7">
+      <div className={`tally-app flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center text-ink ${dark ? 'dark' : ''}`} style={pageShellStyle}>
+        <div className="w-full max-w-md rounded-[10px] border border-line bg-surface p-8">
+          <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-md border border-line bg-subtle text-ink-muted">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink dark:text-white">This form is closed</h1>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink/60 dark:text-white/60">
+          <h1 className="text-xl font-semibold tracking-tight text-ink">This form is closed</h1>
+          <p className="mt-2 text-[14px] leading-relaxed text-ink-muted">
             {isClosedByDate
-              ? 'This form has reached its closing date and is no longer accepting new responses.'
-              : 'This form has reached its maximum response limit and is no longer accepting new submissions.'}
+              ? 'This form has reached its closing date and is no longer accepting responses.'
+              : 'This form has reached its response limit and is no longer accepting submissions.'}
           </p>
         </div>
-        {form.settings.poweredBy && <PoweredBy dark={dark} font={font} />}
+        {form.settings.poweredBy && <PoweredBy font={font} />}
       </div>
     )
   }
@@ -473,19 +473,16 @@ export default function PublicForm() {
 
   if (isLocked) {
     return (
-      <div
-        className={`tally-app flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center ${dark ? 'dark' : ''}`}
-        style={{ background: theme.background, fontFamily: font, color: dark ? '#f5f5f5' : '#0b0f19' }}
-      >
-        <div className="w-full max-w-sm rounded-3xl border border-ink/10 bg-white dark:bg-white/5 p-8 shadow-sm">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink/[0.05] text-ink dark:bg-white/10 dark:text-white">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7">
+      <div className={`tally-app flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center text-ink ${dark ? 'dark' : ''}`} style={pageShellStyle}>
+        <div className="w-full max-w-sm rounded-[10px] border border-line bg-surface p-8">
+          <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-md border border-line bg-subtle text-ink-muted">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-ink dark:text-white">{form.settings.title}</h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink/60 dark:text-white/60">
+          <h1 className="text-xl font-semibold tracking-tight text-ink">{form.settings.title}</h1>
+          <p className="mt-2 text-[14px] leading-relaxed text-ink-muted">
             This form is password protected. Enter the access code to continue.
           </p>
           <form
@@ -502,25 +499,30 @@ export default function PublicForm() {
           >
             <input
               type="password"
+              aria-label="Access code"
               placeholder="Enter access code"
               value={passwordInput}
               onChange={(e) => {
                 setPasswordInput(e.target.value)
                 setPasswordError(false)
               }}
-              className="w-full rounded-xl border border-ink/20 bg-white dark:bg-white/10 px-4 py-2.5 text-[15px] text-ink dark:text-white outline-none focus:border-ink"
+              className="ui-input w-full px-3.5 py-2.5 text-[15px]"
             />
-            {passwordError && <p className="text-[12px] font-semibold text-brand-600">Incorrect password. Please try again.</p>}
+            {passwordError && (
+              <p role="alert" className="text-[12px] font-medium text-danger">
+                Incorrect access code. Please try again.
+              </p>
+            )}
             <button
               type="submit"
-              className="w-full rounded-xl py-2.5 text-[14px] font-bold shadow-sm transition hover:opacity-90 active:scale-[0.99]"
-              style={{ background: theme.button, color: theme.buttonText }}
+              className="w-full rounded-md py-2.5 text-[14px] font-medium transition-opacity hover:opacity-90"
+              style={{ background: theme.button || 'var(--btn-primary-bg)', color: theme.buttonText || 'var(--btn-primary-text)' }}
             >
               Unlock form
             </button>
           </form>
         </div>
-        {form.settings.poweredBy && <PoweredBy dark={dark} font={font} />}
+        {form.settings.poweredBy && <PoweredBy font={font} />}
       </div>
     )
   }
@@ -529,7 +531,9 @@ export default function PublicForm() {
 
   const isPageVisible = (pageIdx: number): boolean => {
     const pageBlocks = pages[pageIdx] ?? []
-    return pageBlocks.some((b) => b.type !== 'pageBreak' && b.type !== 'thankYou' && (b.type !== 'score' || b.showDuringForm) && blockVisible(b, answers))
+    return pageBlocks.some(
+      (b) => b.type !== 'pageBreak' && b.type !== 'thankYou' && (b.type !== 'score' || b.showDuringForm) && blockVisible(b, answers),
+    )
   }
 
   const findNextVisiblePage = (fromPage: number): number | 'submit' => {
@@ -551,9 +555,22 @@ export default function PublicForm() {
 
   const changeAnswer = (blockId: string, v: AnswerValue) => {
     if (lockRef.current) return
-    const next = { ...answers, [blockId]: v }
-    setAnswers(next)
+    setAnswers((prev) => ({ ...prev, [blockId]: v }))
     setErrors((e) => ({ ...e, [blockId]: '' }))
+  }
+
+  const focusFirstError = (errs: Record<string, string>) => {
+    const firstId = Object.keys(errs)[0]
+    if (!firstId) return
+    requestAnimationFrame(() => {
+      const target =
+        document.getElementById(`q-input-${firstId}`) ||
+        document.querySelector(`[data-block-id="${firstId}"]`)
+      if (target instanceof HTMLElement) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        target.focus?.()
+      }
+    })
   }
 
   const validateVisible = (scopePage?: number): boolean => {
@@ -567,11 +584,15 @@ export default function PublicForm() {
       if (!blockVisible(block, answers)) continue
       if (!block.required) continue
       if (!isFilled(answers[block.id])) {
-        errs[block.id] = 'Field is required'
+        errs[block.id] = 'This field is required.'
       }
     }
     setErrors(errs)
-    return Object.keys(errs).length === 0
+    if (Object.keys(errs).length > 0) {
+      focusFirstError(errs)
+      return false
+    }
+    return true
   }
 
   const goNext = () => {
@@ -616,10 +637,7 @@ export default function PublicForm() {
 
   const submit = async () => {
     if (isClosed || lockRef.current) return
-    if (!validateVisible()) {
-      topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      return
-    }
+    if (!validateVisible()) return
     lockRef.current = true
     const scorePatch: Record<string, number> = {}
     for (const b of form.blocks) {
@@ -630,22 +648,16 @@ export default function PublicForm() {
     }
     const collected: Record<string, AnswerValue> = { ...scorePatch }
     for (const b of form.blocks) {
-      if (NON_ANSWER_TYPES.includes(b.type)) continue
-      if (b.type === 'score') continue
+      if (NON_ANSWER_TYPES.includes(b.type) || b.type === 'score') continue
       const v = answers[b.id]
-      if (Array.isArray(v) && v.length === 0) collected[b.id] = null
-      else collected[b.id] = v ?? null
+      collected[b.id] = Array.isArray(v) && v.length === 0 ? null : (v ?? null)
     }
     if (form.settings.hiddenFields) {
       for (const field of form.settings.hiddenFields) {
         const v = answers[field]
-        if (v !== undefined && v !== null) {
-          collected[field] = v
-        }
+        if (v !== undefined && v !== null) collected[field] = v
       }
     }
-    // Retrying the same answers reuses the id so the server can dedupe it;
-    // edited answers count as a new response and get a fresh id.
     const key = JSON.stringify(collected)
     if (attemptRef.current?.key !== key) attemptRef.current = { id: uid(), key }
     const startedFor = formId
@@ -659,18 +671,16 @@ export default function PublicForm() {
     } catch (err) {
       console.error('[folly] failed to save submission', err)
     }
-    // The respondent switched to another form while this was in flight.
     if (activeFormRef.current !== startedFor) return
     setSubmitting(false)
     if (!saved) {
       lockRef.current = false
-      setSubmitError('We couldn’t save your response. Please check your connection and try again.')
+      setSubmitError('We couldn’t save your response. Check your connection and try again.')
       return
     }
     attemptRef.current = null
     setAnswers((a) => ({ ...a, ...scorePatch }))
 
-    // Redirect logic:
     if (form.settings.thankYouRedirectUrl && form.settings.thankYouRedirectUrl.trim() !== '') {
       const redirectUrl = sanitizeUrl(form.settings.thankYouRedirectUrl)
       if (redirectUrl) {
@@ -681,9 +691,7 @@ export default function PublicForm() {
 
     try {
       localStorage.removeItem(`folly_draft_${form.id}`)
-      if (form.settings.slug) {
-        localStorage.removeItem(`folly_draft_${form.settings.slug}`)
-      }
+      if (form.settings.slug) localStorage.removeItem(`folly_draft_${form.settings.slug}`)
     } catch {}
 
     setSubmitted(true)
@@ -696,56 +704,43 @@ export default function PublicForm() {
     const quizResult = computeTotalQuizScore(form.blocks, answers)
 
     return (
-      <div
-        className={`tally-app flex min-h-screen flex-col ${dark ? 'dark' : ''}`}
-        style={{ background: theme.background || '#fffdfa', fontFamily: font, color: dark ? '#f5f5f5' : '#0b0f19' }}
-      >
+      <div className={`tally-app flex min-h-screen flex-col text-ink ${dark ? 'dark' : ''}`} style={pageShellStyle}>
         {form.settings.coverImageUrl && (
-          <div className="w-full h-[180px] sm:h-[240px] overflow-hidden relative">
-            <img src={form.settings.coverImageUrl} alt="Cover" className="w-full h-full object-cover" />
+          <div className="relative h-[180px] w-full overflow-hidden sm:h-[220px]">
+            <img src={form.settings.coverImageUrl} alt="Cover" className="h-full w-full object-cover" />
           </div>
         )}
-        <main className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 sm:px-6 pb-16 pt-12 text-center">
+        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-16 pt-12 text-center sm:px-6">
           <div className="my-auto flex w-full flex-col items-center">
             {form.settings.logoUrl && (
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-sm border border-neutral-200/80 dark:border-neutral-800 mb-6 bg-white dark:bg-neutral-900">
-                <img src={form.settings.logoUrl} alt="Logo" className="w-full h-full object-cover" />
+              <div className="mb-6 h-16 w-16 overflow-hidden rounded-md border border-line bg-surface sm:h-20 sm:w-20">
+                <img src={form.settings.logoUrl} alt="Logo" className="h-full w-full object-cover" />
               </div>
             )}
-            <div className="w-full max-w-lg rounded-3xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-8 sm:p-12 shadow-sm sm:shadow-lg backdrop-blur-xs flex flex-col items-center">
-              <div
-                className="flex h-16 w-16 items-center justify-center rounded-full shadow-sm ring-8 ring-emerald-500/10 mb-4"
-                style={{
-                  backgroundColor: dark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(16, 185, 129, 0.1)',
-                  color: '#10b981',
-                }}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8 text-emerald-600 dark:text-emerald-400">
+            <div className="flex w-full max-w-lg flex-col items-center rounded-[10px] border border-line bg-surface p-8 sm:p-10">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-subtle text-success">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
                   <path d="m5 13 4 4L19 7" />
                 </svg>
               </div>
-
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50 leading-snug">
+              <h1 className="text-2xl font-semibold leading-snug tracking-tight text-ink">
                 {pipeText(form.settings.thankYouMessage, answers, form.blocks, form.settings.hiddenFields)}
               </h1>
 
               {quizResult.hasQuiz && (
-                <div className="mt-8 w-full rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-800/50 p-6 text-center shadow-xs">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                    Quiz Results
+                <div className="mt-6 w-full rounded-md border border-line bg-subtle/60 p-5 text-center">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">
+                    Score
                   </p>
-                  <div className="mt-2 text-4xl sm:text-5xl font-extrabold tracking-tight text-neutral-900 dark:text-white">
+                  <div className="mt-1.5 text-4xl font-semibold tabular-nums tracking-tight text-ink">
                     {quizResult.totalScore}
                     {quizResult.maxScore > 0 && (
-                      <span className="text-2xl font-medium text-neutral-400 dark:text-neutral-500 ml-1">
-                        / {quizResult.maxScore}
-                      </span>
+                      <span className="ml-1 text-xl font-normal text-ink-muted">/ {quizResult.maxScore}</span>
                     )}
-                    <span className="text-base font-semibold text-neutral-500 dark:text-neutral-400 ml-2">pts</span>
+                    <span className="ml-1.5 text-sm font-normal text-ink-muted">pts</span>
                   </div>
                   {quizResult.maxScore > 0 && (
-                    <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <div className="mt-2 font-mono text-[12px] text-success">
                       {Math.round((quizResult.totalScore / quizResult.maxScore) * 100)}% accuracy
                     </div>
                   )}
@@ -753,26 +748,24 @@ export default function PublicForm() {
               )}
 
               {ctaText && ctaUrl && (
-                <div className="mt-8">
+                <div className="mt-7">
                   <a
                     href={sanitizeUrl(ctaUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
-                      backgroundColor: theme.button || '#0b0f19',
-                      color: theme.buttonText || '#ffffff',
+                      backgroundColor: theme.button || 'var(--btn-primary-bg)',
+                      color: theme.buttonText || 'var(--btn-primary-text)',
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold tracking-wide shadow-sm hover:shadow-md hover:brightness-105 active:scale-[0.98] transition-all"
+                    className="inline-flex items-center gap-2 rounded-md px-5 py-2.5 text-sm font-medium transition-opacity hover:opacity-90"
                   >
                     <span>{ctaText}</span>
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                    </svg>
+                    <span aria-hidden="true">→</span>
                   </a>
                 </div>
               )}
             </div>
-            {form.settings.poweredBy && <PoweredBy dark={dark} font={font} />}
+            {form.settings.poweredBy && <PoweredBy font={font} />}
           </div>
         </main>
       </div>
@@ -782,55 +775,51 @@ export default function PublicForm() {
   const progress = (pageCount > 1 ? (safePage + 1) / pageCount : 1) * 100
 
   return (
-    <div
-      ref={topRef}
-      className={`tally-app flex min-h-screen flex-col ${dark ? 'dark' : ''}`}
-      style={{ background: theme.background || '#fffdfa', fontFamily: font, color: dark ? '#f5f5f5' : '#0b0f19' }}
-    >
-      {/* Top Progress Bar - Sticky at top during scroll */}
+    <div ref={topRef} className={`tally-app flex min-h-screen flex-col text-ink ${dark ? 'dark' : ''}`} style={pageShellStyle}>
       {form.settings.showProgress !== false && (
-        <div className="sticky top-0 z-50 h-1.5 w-full bg-neutral-100 dark:bg-neutral-800">
+        <div className="sticky top-0 z-50 h-[3px] w-full bg-subtle">
           <div
-            className="h-full transition-all duration-300 ease-out"
-            style={{ width: `${progress}%`, backgroundColor: theme.button || '#0b0f19' }}
+            className="h-full transition-[width] duration-200 ease-out"
+            style={{ width: `${progress}%`, backgroundColor: theme.button || 'var(--btn-primary-bg)' }}
           />
         </div>
       )}
 
       {form.settings.coverImageUrl && (
-        <div className="w-full h-[180px] sm:h-[240px] overflow-hidden relative">
-          <img src={form.settings.coverImageUrl} alt="Cover" className="w-full h-full object-cover" />
+        <div className="relative h-[180px] w-full overflow-hidden border-b border-line sm:h-[220px]">
+          <img src={form.settings.coverImageUrl} alt="Cover" className="h-full w-full object-cover" />
         </div>
       )}
 
-      {pageCount > 1 && (
-        <div className="mx-auto w-full max-w-2xl mt-6 px-6 flex justify-end">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800/80 px-3 py-1 rounded-full">
-            Page {safePage + 1} of {pageCount}
-          </span>
-        </div>
-      )}
+      <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
+        {pageCount > 1 && (
+          <div className="mb-3 flex justify-end">
+            <span className="rounded border border-line bg-surface px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink-muted">
+              Page {safePage + 1} of {pageCount}
+            </span>
+          </div>
+        )}
 
-      <main className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 sm:px-6 pb-16 pt-6">
-        <div className="w-full rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 sm:p-10 shadow-sm sm:shadow-md backdrop-blur-xs">
+        <div className="w-full rounded-[10px] border border-line bg-surface p-5 sm:p-10">
           {form.settings.logoUrl && (
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-sm border border-neutral-200/80 dark:border-neutral-800 mb-6 bg-white dark:bg-neutral-900">
-              <img src={form.settings.logoUrl} alt="Logo" className="w-full h-full object-cover" />
+            <div className="mb-6 h-14 w-14 overflow-hidden rounded-md border border-line bg-surface sm:h-16 sm:w-16">
+              <img src={form.settings.logoUrl} alt="Logo" className="h-full w-full object-cover" />
             </div>
           )}
 
-          <div className="tally-form-title mb-8 border-b border-neutral-100 dark:border-neutral-800/80 pb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+          <div className="tally-form-title mb-8 border-b border-line pb-6">
+            <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-ink sm:text-[32px]">
               <RichText text={pipeText(form.settings.title, answers, form.blocks, form.settings.hiddenFields)} />
             </h1>
             {form.settings.description && (
-              <p className="mt-2 text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
+              <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">
                 <RichText text={pipeText(form.settings.description, answers, form.blocks, form.settings.hiddenFields)} />
               </p>
             )}
           </div>
 
           <form
+            noValidate
             onSubmit={(e) => {
               e.preventDefault()
               if (!isLastPage) goNext()
@@ -839,33 +828,23 @@ export default function PublicForm() {
             className="tally-form space-y-7"
           >
             <fieldset disabled={submitting} className="min-w-0 space-y-7 disabled:opacity-60">
-            {rowLayout(visibleHere).map((row) => {
-              const resolved = resolveRow(row)
-              const rendered = row.blocks.map((block) => (
-                <div key={block.id} className="tally-block">
-                  <BlockView
-                    form={form}
-                    block={block}
-                    answers={answers}
-                    errors={errors}
-                    onChange={changeAnswer}
-                  />
-                </div>
-              ))
-              if (!resolved.template) return rendered[0]
-              return (
-                <div
-                  key={row.key}
-                  className="col-split"
-                  style={{ gridTemplateColumns: resolved.template }}
-                >
-                  {rendered}
-                </div>
-              )
-            })}
+              {rowLayout(visibleHere).map((row) => {
+                const resolved = resolveRow(row)
+                const rendered = row.blocks.map((block) => (
+                  <div key={block.id} className="tally-block">
+                    <BlockView form={form} block={block} answers={answers} errors={errors} onChange={changeAnswer} />
+                  </div>
+                ))
+                if (!resolved.template) return rendered[0]
+                return (
+                  <div key={row.key} className="col-split" style={{ gridTemplateColumns: resolved.template }}>
+                    {rendered}
+                  </div>
+                )
+              })}
             </fieldset>
 
-            <div className="flex items-center justify-between pt-6 border-t border-neutral-200/80 dark:border-neutral-800/80 mt-8">
+            <div className="mt-8 flex items-center justify-between border-t border-line pt-6">
               {safePage > 0 ? (
                 <button
                   type="button"
@@ -880,11 +859,9 @@ export default function PublicForm() {
                       setCurrentPage(findPrevVisiblePage(safePage))
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-800/80 transition"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-subtle"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                  </svg>
+                  <span aria-hidden="true">←</span>
                   <span>Back</span>
                 </button>
               ) : (
@@ -895,30 +872,22 @@ export default function PublicForm() {
                 disabled={submitting}
                 aria-busy={submitting}
                 style={{
-                  backgroundColor: theme.button || '#0b0f19',
-                  color: theme.buttonText || '#ffffff',
+                  backgroundColor: theme.button || 'var(--btn-primary-bg)',
+                  color: theme.buttonText || 'var(--btn-primary-text)',
                 }}
-                className="tally-submit-button group inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold shadow-sm hover:shadow-md hover:brightness-105 active:scale-[0.98] transition-all disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="tally-submit-button inline-flex min-h-[42px] items-center justify-center gap-2 rounded-md px-5 py-2 text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
               >
                 {submitting ? (
-                  <>
-                    <svg className="animate-spin -ml-1 mr-1.5 h-4 w-4 text-current" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={4} />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                    <span>Submitting…</span>
-                  </>
+                  <span>Submitting…</span>
                 ) : !isLastPage ? (
                   <>
                     <span>Next</span>
-                    <svg className="w-4 h-4 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
+                    <span aria-hidden="true">→</span>
                   </>
                 ) : (
                   <>
                     <span>Submit</span>
-                    <span className="hidden sm:inline-block text-[11px] font-normal opacity-70 tracking-normal ml-1 px-1.5 py-0.5 rounded bg-black/15 dark:bg-white/20">
+                    <span className="hidden rounded bg-black/15 px-1.5 py-0.5 font-mono text-[11px] opacity-80 sm:inline-block">
                       ⌘ Enter
                     </span>
                   </>
@@ -926,20 +895,15 @@ export default function PublicForm() {
               </button>
             </div>
             {submitError && (
-              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900/50 dark:bg-rose-950/40 p-4 text-sm font-medium text-rose-800 dark:text-rose-300">
-                <div className="flex items-center gap-2">
-                  <svg className="w-4 h-4 flex-shrink-0 text-rose-600 dark:text-rose-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                  </svg>
-                  <span>{submitError}</span>
-                </div>
+              <div role="alert" className="rounded-md border border-danger/40 bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
+                {submitError}
               </div>
             )}
           </form>
         </div>
       </main>
 
-      {form.settings.poweredBy && <PoweredBy dark={dark} font={font} />}
+      {form.settings.poweredBy && <PoweredBy font={font} />}
     </div>
   )
 }
@@ -953,17 +917,17 @@ function sanitizeUrl(url: string): string {
   return `https://${trimmed}`
 }
 
-function PoweredBy({ dark, font }: { dark: boolean; font: string }) {
+function PoweredBy({ font }: { font: string }) {
   return (
-    <footer className="flex w-full items-center justify-center py-8">
+    <footer className="flex w-full items-center justify-center py-6">
       <a
         href="https://folly.so"
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200 border border-neutral-200/80 dark:border-neutral-800 bg-white/70 dark:bg-neutral-900/70 backdrop-blur-sm shadow-xs transition hover:border-neutral-300 dark:hover:border-neutral-700"
+        className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
         style={{ fontFamily: font }}
       >
-        <LogoMark className="h-3.5 w-3.5" />
+        <LogoMark className="h-4 w-4 text-[9px]" />
         <span>Powered by Folly</span>
       </a>
     </footer>

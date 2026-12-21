@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { LogoMark } from '../components/ui'
+import { Logo, LogoMark } from '../components/ui'
 import { useForms } from '../store'
+import { isTypingTarget, openCommandPalette } from '../components/KeyboardNav'
 
 interface TocItem {
   id: string
@@ -22,184 +23,139 @@ const DOC_PAGES: DocPage[] = [
   {
     id: 'introduction',
     title: 'Introduction',
-    category: 'OVERVIEW',
-    desc: 'What is Folly, its core philosophy, and how it challenges paywalled form builders.',
+    category: 'Overview',
+    desc: 'What Folly is, how the document-first canvas works, and how it compares to hosted form builders.',
     toc: [
       { id: 'what-is-folly', title: 'What is Folly?', depth: 2 },
-      { id: 'core-philosophy', title: 'Core Philosophy', depth: 2 },
-      { id: 'unlimited-intake', title: 'Unlimited Submissions', depth: 3 },
-      { id: 'notion-editor', title: 'Document-First Canvas', depth: 3 },
-      { id: 'quick-comparison', title: 'Folly vs. The Monopolies', depth: 2 },
+      { id: 'core-philosophy', title: 'Core principles', depth: 2 },
+      { id: 'unlimited-intake', title: 'No response caps', depth: 3 },
+      { id: 'notion-editor', title: 'Document canvas', depth: 3 },
+      { id: 'quick-comparison', title: 'Comparison', depth: 2 },
     ],
   },
   {
     id: 'architecture',
-    title: 'System Architecture',
-    category: 'OVERVIEW',
-    badge: 'TECHNICAL',
-    desc: 'Under the hood: React SPA, Zustand optimistic mutations, Express 5 API, and PostgreSQL JSONB.',
+    title: 'Architecture',
+    category: 'Overview',
+    badge: 'Tech',
+    desc: 'React SPA, Zustand optimistic state, Express 5 API, and PostgreSQL JSONB storage.',
     toc: [
-      { id: 'system-overview', title: 'High-Level System Overview', depth: 2 },
-      { id: 'client-architecture', title: 'Client Architecture (SPA)', depth: 2 },
-      { id: 'optimistic-persistence', title: 'Optimistic State & Debounce', depth: 3 },
-      { id: 'hardened-state-machine', title: 'Respondent State Machine', depth: 3 },
-      { id: 'backend-database', title: 'Backend & Database Architecture', depth: 2 },
-      { id: 'jsonb-documents', title: 'JSONB Schema Storage', depth: 3 },
-      { id: 'data-flow-diagram', title: 'End-to-End Data Flow', depth: 2 },
+      { id: 'system-overview', title: 'System topology', depth: 2 },
+      { id: 'client-architecture', title: 'Client architecture', depth: 2 },
+      { id: 'optimistic-persistence', title: 'Optimistic sync', depth: 3 },
+      { id: 'hardened-state-machine', title: 'Form navigation', depth: 3 },
+      { id: 'backend-database', title: 'Database schema', depth: 2 },
+      { id: 'data-flow-diagram', title: 'Data flow', depth: 2 },
     ],
   },
   {
     id: 'how-to-use',
-    title: 'Building Forms (How to Use)',
-    category: 'USER GUIDE',
-    desc: 'A complete handbook on drafting questions, using slash commands, and organizing form blocks.',
+    title: 'Building forms',
+    category: 'User Guide',
+    desc: 'Keyboard shortcuts, slash commands, available block types, and multi-column layouts.',
     toc: [
-      { id: 'canvas-model', title: 'The Document Canvas', depth: 2 },
-      { id: 'slash-menu', title: 'Slash Menu (/) & Shortcuts', depth: 2 },
-      { id: 'keyboard-navigation', title: 'Keyboard Traversal', depth: 3 },
-      { id: 'block-palette', title: 'Available Block Types', depth: 2 },
-      { id: 'input-fields', title: 'Input & Text Fields', depth: 3 },
-      { id: 'choice-selectors', title: 'Choices, Badges & Options', depth: 3 },
-      { id: 'scales-ratings', title: 'Ratings, NPS & Drag-to-Rank', depth: 3 },
-      { id: 'structural-media', title: 'Media, Embeds & Pages', depth: 3 },
-      { id: 'multi-column-splits', title: 'Multi-Column Drag Splitting', depth: 2 },
+      { id: 'canvas-model', title: 'Document canvas', depth: 2 },
+      { id: 'slash-menu', title: 'Slash menu & keys', depth: 2 },
+      { id: 'keyboard-navigation', title: 'Keybindings', depth: 3 },
+      { id: 'block-palette', title: 'Block types', depth: 2 },
+      { id: 'multi-column-splits', title: 'Multi-column rows', depth: 2 },
     ],
   },
   {
     id: 'logic-and-routing',
-    title: 'Logic, Jumps & Scoring',
-    category: 'USER GUIDE',
-    desc: 'Dynamic conditional visibility, multi-page jump branches, dynamic answer piping, and quiz point calculations.',
+    title: 'Logic & scoring',
+    category: 'User Guide',
+    desc: 'Conditional visibility, page jumps, answer piping, and quiz scoring.',
     toc: [
-      { id: 'conditional-rules', title: 'Conditional Show / Hide Rules', depth: 2 },
-      { id: 'page-jumps', title: 'Page Navigation & Jumps', depth: 2 },
-      { id: 'empty-page-skipping', title: 'Empty Page Auto-Skipping', depth: 3 },
-      { id: 'history-back-safety', title: 'Traversal History & Back Safety', depth: 3 },
-      { id: 'answer-piping', title: 'Dynamic Answer Piping (@)', depth: 2 },
-      { id: 'quiz-scoring', title: 'Quiz Scoring & Calculations', depth: 2 },
+      { id: 'conditional-rules', title: 'Show / hide rules', depth: 2 },
+      { id: 'page-jumps', title: 'Page jumps', depth: 2 },
+      { id: 'empty-page-skipping', title: 'Empty page skipping', depth: 3 },
+      { id: 'history-back-safety', title: 'Back navigation', depth: 3 },
+      { id: 'answer-piping', title: 'Answer piping (@)', depth: 2 },
+      { id: 'quiz-scoring', title: 'Quiz scoring', depth: 2 },
     ],
   },
   {
     id: 'custom-css',
-    title: 'Custom CSS & Styling',
-    category: 'USER GUIDE',
-    desc: 'Target individual questions, choice cards, badges, and inputs using granular semantic CSS selectors.',
+    title: 'Custom CSS',
+    category: 'User Guide',
+    desc: 'Style individual questions, option cards, badges, and buttons using deterministic CSS selectors.',
     toc: [
-      { id: 'css-architecture', title: 'CSS Engine Architecture', depth: 2 },
-      { id: 'question-selectors', title: 'Question-Level Selectors', depth: 2 },
-      { id: 'all-questions', title: 'All Questions (.q)', depth: 3 },
-      { id: 'numbered-questions', title: 'Numbered Questions (.q1, .q2)', depth: 3 },
-      { id: 'options-and-badges', title: 'Options & Badges (.q-option)', depth: 3 },
-      { id: 'copyable-recipes', title: 'Copyable Custom CSS Themes', depth: 2 },
+      { id: 'css-architecture', title: 'How CSS applies', depth: 2 },
+      { id: 'question-selectors', title: 'Selectors', depth: 2 },
+      { id: 'copyable-recipes', title: 'Starter recipes', depth: 2 },
     ],
   },
   {
     id: 'self-hosting',
-    title: 'Self-Hosting & Operations',
-    category: 'OPERATIONS',
-    badge: 'DOCKER',
-    desc: 'Run Folly on your own infrastructure in under 2 minutes with Docker Compose or Node.js.',
+    title: 'Self-hosting',
+    category: 'Operations',
+    badge: 'Docker',
+    desc: 'Deploy Folly on your own infrastructure with Docker Compose or Node.js + Postgres.',
     toc: [
-      { id: 'docker-compose', title: 'Docker Compose (Recommended)', depth: 2 },
-      { id: 'local-node-setup', title: 'Local Node.js + Postgres Setup', depth: 2 },
-      { id: 'env-variables', title: 'Environment Configuration', depth: 2 },
-      { id: 'reverse-proxy', title: 'Reverse Proxy (Nginx / Cloudflare)', depth: 2 },
+      { id: 'docker-compose', title: 'Docker Compose', depth: 2 },
+      { id: 'local-node-setup', title: 'Local Node.js', depth: 2 },
+      { id: 'env-variables', title: 'Environment vars', depth: 2 },
+      { id: 'reverse-proxy', title: 'Reverse proxy', depth: 2 },
     ],
   },
   {
     id: 'api-reference',
-    title: 'API & Data Model',
-    category: 'DEVELOPERS',
-    badge: 'REST',
-    desc: 'Programmatic REST API endpoints, JSON schemas for form blocks, and submission payloads.',
+    title: 'REST API',
+    category: 'Developers',
+    badge: 'HTTP',
+    desc: 'Exact Express 5 endpoints implemented in server/index.mjs and JSONB payloads.',
     toc: [
-      { id: 'api-overview', title: 'API Design & Philosophy', depth: 2 },
-      { id: 'forms-endpoints', title: 'Forms Endpoints', depth: 2 },
-      { id: 'form-json-schema', title: 'Form Block JSON Schema', depth: 3 },
-      { id: 'submissions-endpoints', title: 'Submissions Endpoints', depth: 2 },
-      { id: 'submission-payload', title: 'Submission Payload Format', depth: 3 },
+      { id: 'api-overview', title: 'Overview', depth: 2 },
+      { id: 'forms-endpoints', title: 'Forms endpoints', depth: 2 },
+      { id: 'form-json-schema', title: 'Block schema', depth: 3 },
+      { id: 'submissions-endpoints', title: 'Submissions API', depth: 2 },
+      { id: 'submission-payload', title: 'Payload format', depth: 3 },
     ],
   },
   {
     id: 'mcp-agents',
-    title: 'AI Agents & MCP Server',
-    category: 'DEVELOPERS',
-    badge: 'NEW',
-    desc: 'The Model Context Protocol (MCP) server allowing AI agents to generate and manage forms for users.',
+    title: 'MCP server',
+    category: 'Developers',
+    badge: 'MCP',
+    desc: 'Connect Claude, Cursor, or any MCP client to create, inspect, and manage Folly forms.',
     toc: [
-      { id: 'mcp-overview', title: 'What is the Folly MCP Server?', depth: 2 },
-      { id: 'agent-primitives', title: 'Agent Tool Primitives', depth: 2 },
-      { id: 'conversational-flow', title: 'Conversational Form Creation Flow', depth: 3 },
-      { id: 'connecting-clients', title: 'Connecting AI Clients (Claude / Cursor)', depth: 2 },
+      { id: 'mcp-overview', title: 'Overview', depth: 2 },
+      { id: 'agent-primitives', title: 'Available tools', depth: 2 },
+      { id: 'conversational-flow', title: 'Example workflow', depth: 3 },
+      { id: 'connecting-clients', title: 'Client setup', depth: 2 },
     ],
   },
 ]
 
 const CSS_RECIPES = [
   {
-    name: 'Cyberpunk Neon Highlight',
-    desc: 'Electrified yellow cards with heavy brutalist borders and offset drop shadows',
-    code: `/* Style all questions as high-contrast brutalist cards */
-.q {
-  background: #ffffff;
-  border: 3px solid #000;
-  padding: 1.5rem;
-  box-shadow: 6px 6px 0px #000;
-  margin-bottom: 2rem;
-}
-
-/* Highlight Question 1 with vibrant yellow */
-.q1 {
-  background: #ffe600;
-  box-shadow: 8px 8px 0px #000;
+    name: 'Compact underline inputs',
+    code: `.q input[type="text"],
+.q input[type="email"],
+.q textarea {
+  border-width: 0 0 1px 0;
+  border-radius: 0;
+  padding-left: 0;
+  background: transparent;
 }`,
   },
   {
-    name: 'Pill Buttons for Multiple Choice',
-    desc: 'Transform rectangular choice cards into tactile pill badges with hover lifts',
-    code: `/* Multi choice options as interactive pill cards */
-.q-multi .q-option {
+    name: 'Pill choice options',
+    code: `.q-multi .q-option {
   border-radius: 9999px;
-  padding: 0.6rem 1.4rem;
-  box-shadow: 3px 3px 0px #000;
-  transition: transform 0.1s ease;
-}
-
-.q-multi .q-option:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0px #000;
+  padding: 0.6rem 1.2rem;
 }
 
 .q-multi .q-badge {
   border-radius: 9999px;
-  background: #000;
-  color: #fff;
 }`,
   },
   {
-    name: 'Quiet Monochrome Minimalist',
-    desc: 'A refined, stripped-back aesthetic for formal enterprise surveys',
-    code: `/* Minimalist quiet form canvas */
-.tally-form-title h1 {
-  letter-spacing: -0.04em;
-  font-weight: 800;
-}
-
-.q-option {
-  border-width: 1px;
-  box-shadow: none !important;
-  background: #fafafa;
-}
-
-.q-option:hover {
-  background: #f0f0f0;
-}
-
-.tally-submit-button {
-  background: #000;
-  color: #fff;
-  border-radius: 6px;
-  box-shadow: none;
+    name: 'Highlighter accent on Q1',
+    code: `.q1 {
+  padding-left: 1rem;
+  border-left: 2px solid #f4d03f;
 }`,
   },
 ]
@@ -208,7 +164,6 @@ export default function Docs() {
   const { pageId } = useParams<{ pageId?: string }>()
   const navigate = useNavigate()
 
-  // Select the current document page (defaults to 'introduction' if invalid or missing)
   const currentPage = useMemo(() => {
     return DOC_PAGES.find((p) => p.id === pageId) || DOC_PAGES[0]
   }, [pageId])
@@ -217,14 +172,13 @@ export default function Docs() {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchFilter, setSearchFilter] = useState('')
+  const filterRef = useRef<HTMLInputElement>(null)
 
-  // Sync active heading to the first heading whenever the page changes
   useEffect(() => {
     setActiveHeadingId(currentPage.toc[0]?.id || '')
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
   }, [currentPage.id])
 
-  // Track scroll position to update active TOC heading
   useEffect(() => {
     const handleScroll = () => {
       const scrollPos = window.scrollY + 130
@@ -237,7 +191,6 @@ export default function Docs() {
         }
       }
     }
-
     window.addEventListener('scroll', handleScroll, { passive: true })
     handleScroll()
     return () => window.removeEventListener('scroll', handleScroll)
@@ -247,7 +200,7 @@ export default function Docs() {
     setActiveHeadingId(id)
     const el = document.getElementById(id)
     if (el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 85
+      const top = el.getBoundingClientRect().top + window.scrollY - 84
       window.scrollTo({ top, behavior: 'smooth' })
     }
   }
@@ -258,26 +211,22 @@ export default function Docs() {
     setTimeout(() => setCopiedIndex(null), 2000)
   }
 
-  // Calculate SVG curve path for the right-side "Troughs & Valleys" rail
-  // Item vertical spacing is ~38px.
-  // Depth 2 (H2) has X = 10, Depth 3 (H3) has X = 26 (indent into a valley).
-  const ITEM_HEIGHT = 38
+  const ITEM_HEIGHT = 34
   const pathData = useMemo(() => {
     if (currentPage.toc.length === 0) return ''
     let d = ''
     currentPage.toc.forEach((item, i) => {
-      const x = item.depth === 2 ? 10 : 26
-      const y = i * ITEM_HEIGHT + 19
+      const x = item.depth === 2 ? 8 : 20
+      const y = i * ITEM_HEIGHT + 17
       if (i === 0) {
         d += `M ${x} ${y}`
       } else {
         const prevItem = currentPage.toc[i - 1]
-        const prevX = prevItem.depth === 2 ? 10 : 26
-        const prevY = (i - 1) * ITEM_HEIGHT + 19
+        const prevX = prevItem.depth === 2 ? 8 : 20
+        const prevY = (i - 1) * ITEM_HEIGHT + 17
         if (prevX === x) {
           d += ` L ${x} ${y}`
         } else {
-          // Smooth cubic bezier curve connecting parent header into or out of the trough
           const midY = (prevY + y) / 2
           d += ` C ${prevX} ${midY}, ${x} ${midY}, ${x} ${y}`
         }
@@ -286,20 +235,45 @@ export default function Docs() {
     return d
   }, [currentPage.toc])
 
-  // Active indicator circle coordinates
   const activeIndex = Math.max(
     0,
-    currentPage.toc.findIndex((t) => t.id === activeHeadingId)
+    currentPage.toc.findIndex((t) => t.id === activeHeadingId),
   )
-  const activeX = currentPage.toc[activeIndex]?.depth === 2 ? 10 : 26
-  const activeY = activeIndex * ITEM_HEIGHT + 19
+  const activeX = currentPage.toc[activeIndex]?.depth === 2 ? 8 : 20
+  const activeY = activeIndex * ITEM_HEIGHT + 17
 
-  // Next & previous page pagination
   const currentIdx = DOC_PAGES.findIndex((p) => p.id === currentPage.id)
   const prevPage = currentIdx > 0 ? DOC_PAGES[currentIdx - 1] : null
   const nextPage = currentIdx < DOC_PAGES.length - 1 ? DOC_PAGES[currentIdx + 1] : null
 
-  // Group pages by category for the sidebar
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && mobileMenuOpen) {
+        e.preventDefault()
+        setMobileMenuOpen(false)
+        return
+      }
+      if (e.key === 'Escape' && document.activeElement === filterRef.current) {
+        e.preventDefault()
+        filterRef.current?.blur()
+        return
+      }
+      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === '/') {
+        e.preventDefault()
+        requestAnimationFrame(() => filterRef.current?.focus())
+      } else if (e.key === '[' && prevPage) {
+        e.preventDefault()
+        navigate(`/docs/${prevPage.id}`)
+      } else if (e.key === ']' && nextPage) {
+        e.preventDefault()
+        navigate(`/docs/${nextPage.id}`)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileMenuOpen, navigate, prevPage, nextPage])
+
   const categories = useMemo(() => {
     const map: Record<string, DocPage[]> = {}
     DOC_PAGES.forEach((p) => {
@@ -310,93 +284,96 @@ export default function Docs() {
   }, [])
 
   const startNewForm = () => {
-    useForms.getState().createForm()
-    window.location.hash = '#/forms'
+    const f = useForms.getState().createForm()
+    navigate(`/editor/${f.id}`)
   }
 
   return (
-    <div className="min-h-screen bg-[#fffdfa] text-black font-sans selection:bg-[#ffe600] selection:text-black">
-      {/* Top Banner Ribbon */}
-      <div className="bg-[#ffe600] text-black font-black uppercase text-xs py-2 px-6 border-b-2 border-black flex justify-between items-center tracking-wider overflow-hidden">
-        <span className="whitespace-nowrap">★ FOLLY.SO DOCUMENTATION // ARCHITECTURE, GUIDES & API REFERENCE ★</span>
-        <span className="hidden md:inline font-mono">DOCS V2.0 // OPEN SOURCE CRAFT</span>
-      </div>
-
-      {/* Main Sticky Header */}
-      <header className="sticky top-0 z-40 border-b-2 border-black bg-white px-4 sm:px-8 py-3.5 shadow-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2">
-              <span className="bg-[#ffe600] text-black border-2 border-black px-2.5 py-1 text-sm font-black -rotate-2 shadow-[2px_2px_0px_#000]">
-                FOLLY.SO
-              </span>
-            </Link>
-            <span className="hidden sm:inline font-mono text-xs font-black uppercase bg-black text-white px-2 py-0.5">
-              DOCS
+    <div className="min-h-screen bg-canvas text-ink">
+      <header className="sticky top-0 z-40 border-b border-line bg-surface px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Logo />
+            <span className="hidden rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink-muted sm:inline-block">
+              Docs
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden flex items-center gap-1.5 border-2 border-black bg-white px-3 py-1.5 font-bold uppercase text-xs shadow-[2px_2px_0px_#000]"
+              type="button"
+              onClick={openCommandPalette}
+              className="hidden min-h-[36px] items-center gap-1.5 rounded-md border border-line bg-canvas px-2.5 py-1 text-[12px] text-ink-muted transition-colors hover:border-line-strong hover:text-ink sm:inline-flex"
+              title="Command palette (⌘K)"
             >
-              <span>📑</span>
-              <span>MENU</span>
+              <span>Search</span>
+              <kbd className="ui-kbd">⌘K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="inline-flex min-h-[36px] items-center rounded-md border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-subtle lg:hidden"
+            >
+              Menu
             </button>
             <Link
               to="/forms"
-              className="text-xs font-black uppercase px-4 py-2 border-2 border-black hover:bg-neutral-100 transition hidden sm:inline-block"
+              className="hidden min-h-[36px] items-center rounded-md border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-subtle sm:inline-flex"
             >
-              DASHBOARD
+              Workspace
             </Link>
             <button
+              type="button"
               onClick={startNewForm}
-              className="bg-[#ffe600] text-black font-black text-xs uppercase px-4 sm:px-5 py-2 sm:py-2.5 border-2 border-black shadow-[3px_3px_0px_#000] hover:bg-[#facc15] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
+              title="Create new form (C)"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-md bg-ink px-3.5 py-1.5 text-[12px] font-medium text-canvas transition-opacity hover:opacity-90"
             >
-              CREATE FORM ⚡
+              <span>New form</span>
+              <kbd className="hidden rounded border border-white/25 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-canvas sm:inline-flex">
+                C
+              </kbd>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Sidebar Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex">
-          <div className="w-80 max-w-[85vw] bg-white border-r-3 border-black h-full flex flex-col p-6 overflow-y-auto">
-            <div className="flex justify-between items-center pb-4 border-b-2 border-black mb-4">
-              <span className="font-mono text-xs font-black uppercase bg-[#ffe600] px-2 py-0.5 border border-black">
-                DOCS NAVIGATION
-              </span>
+        <div className="animate-fade fixed inset-0 z-50 flex bg-black/30 lg:hidden">
+          <div className="flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain border-r border-line bg-surface p-5">
+            <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
+              <span className="text-sm font-semibold text-ink">Documentation</span>
               <button
+                type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="font-mono font-bold text-sm border-2 border-black px-2 py-0.5 hover:bg-black hover:text-white"
+                aria-label="Close docs menu"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
               >
-                ✕
+                ×
               </button>
             </div>
-            <div className="space-y-6">
+            <nav className="space-y-5">
               {Object.entries(categories).map(([cat, pages]) => (
                 <div key={cat} className="space-y-1">
-                  <div className="font-mono text-[10px] font-black uppercase text-neutral-500 tracking-wider mb-1">
+                  <div className="px-2 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-ink-subtle">
                     {cat}
                   </div>
                   {pages.map((p) => (
                     <button
                       key={p.id}
+                      type="button"
                       onClick={() => {
                         navigate(`/docs/${p.id}`)
                         setMobileMenuOpen(false)
                       }}
-                      className={`w-full text-left py-2 px-3 text-xs font-bold uppercase transition flex items-center justify-between ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors ${
                         currentPage.id === p.id
-                          ? 'bg-[#ffe600] text-black border-2 border-black shadow-[2px_2px_0px_#000]'
-                          : 'hover:bg-neutral-100 text-neutral-800'
+                          ? 'bg-subtle font-medium text-ink'
+                          : 'text-ink-muted hover:bg-subtle/60 hover:text-ink'
                       }`}
                     >
-                      <span className="truncate">{p.title}</span>
+                      <span>{p.title}</span>
                       {p.badge && (
-                        <span className="font-mono text-[9px] bg-black text-white px-1 py-0.2 border border-black">
+                        <span className="shrink-0 rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle">
                           {p.badge}
                         </span>
                       )}
@@ -404,111 +381,97 @@ export default function Docs() {
                   ))}
                 </div>
               ))}
-            </div>
+            </nav>
           </div>
+          <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
         </div>
       )}
 
-      {/* Main 3-Column Documentation Grid: Sidebar (3 cols) | Content (6 cols) | TOC (3 cols) */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-8 py-8 sm:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-start">
-          
-          {/* LEFT SIDEBAR: Categories & Page Links */}
-          <aside className="hidden lg:block lg:col-span-3 sticky top-24 space-y-6">
-            <div className="border-3 border-black bg-white p-4 sm:p-5 shadow-[4px_4px_0px_#000] space-y-6">
-              
-              {/* Quick Search in Docs */}
-              <div>
-                <input
-                  type="text"
-                  placeholder="Filter topics..."
-                  value={searchFilter}
-                  onChange={(e) => setSearchFilter(e.target.value)}
-                  className="w-full border-2 border-black px-2.5 py-1.5 font-mono text-xs font-bold uppercase focus:outline-none focus:bg-[#fffbe6]"
-                />
-              </div>
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_220px] xl:gap-12">
+          {/* Left sidebar */}
+          <aside className="hidden lg:block sticky top-20 space-y-5">
+            <input
+              ref={filterRef}
+              type="search"
+              aria-label="Filter documentation topics"
+              placeholder="Filter topics… (/)"
+              value={searchFilter}
+              onChange={(e) => setSearchFilter(e.target.value)}
+              className="ui-input w-full px-3 py-1.5 text-[13px]"
+            />
 
-              {/* Navigation Grouping */}
-              <nav className="space-y-6">
-                {Object.entries(categories).map(([category, pages]) => {
-                  const filtered = pages.filter((p) =>
-                    p.title.toLowerCase().includes(searchFilter.toLowerCase())
-                  )
-                  if (filtered.length === 0) return null
-                  return (
-                    <div key={category} className="space-y-1.5">
-                      <div className="font-mono text-[10px] font-black uppercase text-neutral-500 tracking-wider">
-                        // {category}
-                      </div>
-                      <div className="space-y-1">
-                        {filtered.map((p) => {
-                          const isActive = currentPage.id === p.id
-                          return (
-                            <Link
-                              key={p.id}
-                              to={`/docs/${p.id}`}
-                              className={`flex items-center justify-between px-3 py-2 text-xs font-bold uppercase transition border ${
-                                isActive
-                                  ? 'bg-[#ffe600] text-black border-2 border-black shadow-[2px_2px_0px_#000] font-black'
-                                  : 'border-transparent text-neutral-700 hover:text-black hover:bg-neutral-100'
-                              }`}
-                            >
-                              <span className="truncate">{p.title}</span>
-                              {p.badge && (
-                                <span className={`font-mono text-[9px] px-1 py-0.2 border ${
-                                  isActive ? 'bg-black text-white border-black' : 'bg-neutral-100 text-neutral-600 border-neutral-300'
-                                }`}>
-                                  {p.badge}
-                                </span>
-                              )}
-                            </Link>
-                          )
-                        })}
-                      </div>
+            <nav className="space-y-5">
+              {Object.entries(categories).map(([category, pages]) => {
+                const filtered = pages.filter((p) =>
+                  p.title.toLowerCase().includes(searchFilter.toLowerCase()),
+                )
+                if (filtered.length === 0) return null
+                return (
+                  <div key={category} className="space-y-1">
+                    <div className="px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-ink-subtle">
+                      {category}
                     </div>
-                  )
-                })}
-              </nav>
+                    <div className="space-y-0.5">
+                      {filtered.map((p) => {
+                        const isActive = currentPage.id === p.id
+                        return (
+                          <Link
+                            key={p.id}
+                            to={`/docs/${p.id}`}
+                            className={`flex items-center justify-between gap-2 rounded-md border-l-2 px-2.5 py-1.5 text-[13px] transition-colors ${
+                              isActive
+                                ? 'border-mark bg-subtle font-medium text-ink'
+                                : 'border-transparent text-ink-muted hover:bg-subtle/60 hover:text-ink'
+                            }`}
+                          >
+                            <span className="leading-snug">{p.title}</span>
+                            {p.badge && (
+                              <span className="shrink-0 rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle">
+                                {p.badge}
+                              </span>
+                            )}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </nav>
 
-              {/* Quick GitHub / Source Link */}
-              <div className="pt-4 border-t-2 border-black font-mono text-xs">
-                <a
-                  href="https://github.com/dionjoshualobo/folly.so"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center justify-between text-neutral-600 hover:text-black font-bold uppercase"
-                >
-                  <span>GITHUB REPO</span>
-                  <span>↗</span>
-                </a>
-              </div>
+            <div className="border-t border-line pt-4">
+              <a
+                href="https://github.com/dionjoshualobo/folly.so"
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between px-2.5 text-[12px] text-ink-muted hover:text-ink"
+              >
+                <span>GitHub repository</span>
+                <span aria-hidden="true">↗</span>
+              </a>
             </div>
           </aside>
 
-          {/* CENTER: Main Content for Current Selected Page */}
-          <main className="lg:col-span-6 xl:col-span-6 space-y-10 min-w-0">
-            
-            {/* Page Header */}
-            <div className="border-b-3 border-black pb-6">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="font-mono text-xs font-black uppercase bg-[#ffe600] px-2 py-0.5 border border-black shadow-[2px_2px_0px_#000]">
-                  {currentPage.category}
-                </span>
+          {/* Main article */}
+          <main className="min-w-0 max-w-3xl space-y-10">
+            <div className="border-b border-line pb-6">
+              <div className="mb-2.5 flex items-center gap-2 font-mono text-[11px] text-ink-subtle">
+                <span className="uppercase tracking-[0.06em]">{currentPage.category}</span>
                 {currentPage.badge && (
-                  <span className="font-mono text-xs font-black uppercase bg-black text-white px-2 py-0.5">
+                  <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-ink-muted">
                     {currentPage.badge}
                   </span>
                 )}
               </div>
-              <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-black leading-tight">
+              <h1 className="text-[32px] font-semibold leading-tight tracking-tight text-ink sm:text-[38px]">
                 {currentPage.title}
               </h1>
-              <p className="mt-3 text-base sm:text-lg font-bold text-neutral-700 leading-relaxed">
+              <p className="mt-2.5 text-[16px] leading-relaxed text-ink-muted">
                 {currentPage.desc}
               </p>
             </div>
 
-            {/* DYNAMIC PAGE CONTENT BASED ON currentPage.id */}
             {currentPage.id === 'introduction' && <IntroductionDoc />}
             {currentPage.id === 'architecture' && <ArchitectureDoc />}
             {currentPage.id === 'how-to-use' && <HowToUseDoc />}
@@ -518,151 +481,86 @@ export default function Docs() {
             {currentPage.id === 'api-reference' && <ApiReferenceDoc />}
             {currentPage.id === 'mcp-agents' && <McpAgentsDoc />}
 
-            {/* Bottom Next / Previous Page Navigation Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-10 border-t-3 border-black">
+            <div className="grid grid-cols-1 gap-3 border-t border-line pt-8 sm:grid-cols-2">
               {prevPage ? (
                 <Link
                   to={`/docs/${prevPage.id}`}
-                  className="border-2 border-black bg-white p-4 shadow-[3px_3px_0px_#000] hover:bg-neutral-50 transition text-left group"
+                  className="rounded-md border border-line bg-surface p-4 text-left transition-colors hover:border-line-strong"
                 >
-                  <div className="font-mono text-[10px] font-black uppercase text-neutral-500">
-                    ← PREVIOUS PAGE
-                  </div>
-                  <div className="font-bold text-sm uppercase text-black mt-1 group-hover:text-black">
-                    {prevPage.title}
-                  </div>
+                  <div className="font-mono text-[11px] text-ink-subtle">← Previous</div>
+                  <div className="mt-1 text-[14px] font-medium text-ink">{prevPage.title}</div>
                 </Link>
-              ) : <div />}
-
+              ) : (
+                <div />
+              )}
               {nextPage && (
                 <Link
                   to={`/docs/${nextPage.id}`}
-                  className="border-2 border-black bg-white p-4 shadow-[3px_3px_0px_#000] hover:bg-[#ffe600] transition text-right group"
+                  className="rounded-md border border-line bg-surface p-4 text-right transition-colors hover:border-line-strong"
                 >
-                  <div className="font-mono text-[10px] font-black uppercase text-neutral-500">
-                    NEXT PAGE →
-                  </div>
-                  <div className="font-bold text-sm uppercase text-black mt-1">
-                    {nextPage.title}
-                  </div>
+                  <div className="font-mono text-[11px] text-ink-subtle">Next →</div>
+                  <div className="mt-1 text-[14px] font-medium text-ink">{nextPage.title}</div>
                 </Link>
               )}
             </div>
-
           </main>
 
-          {/* RIGHT RAIL: "On this page" TOC with Troughs and Valleys */}
-          <aside className="hidden xl:block xl:col-span-3 sticky top-24">
-            <div className="border-3 border-black bg-white p-4 sm:p-5 shadow-[4px_4px_0px_#000]">
-              <div className="flex items-center justify-between pb-3 border-b-2 border-black mb-4">
-                <span className="font-mono text-[11px] font-black uppercase tracking-wider bg-[#ffe600] text-black px-2 py-0.5 border border-black shadow-[1px_1px_0px_#000]">
-                  ON THIS PAGE
-                </span>
-                <span className="font-mono text-[9px] font-bold text-neutral-400 uppercase">
-                  OUTLINE
-                </span>
-              </div>
-
-              {/* The SVG Troughs and Valleys Track */}
-              <div className="relative" style={{ minHeight: currentPage.toc.length * ITEM_HEIGHT }}>
-                <svg
-                  className="absolute top-0 left-0 h-full w-10 pointer-events-none"
-                  style={{ overflow: 'visible' }}
+          {/* Right TOC rail */}
+          <aside className="hidden xl:block sticky top-20">
+            <div className="mb-3 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-ink-subtle">
+              On this page
+            </div>
+            <div className="relative" style={{ minHeight: currentPage.toc.length * ITEM_HEIGHT }}>
+              <svg className="pointer-events-none absolute left-0 top-0 h-full w-8" style={{ overflow: 'visible' }} aria-hidden="true">
+                <path d={pathData} fill="none" stroke="var(--border-strong)" strokeWidth="1.25" strokeLinecap="round" />
+                <g
+                  style={{
+                    transform: `translate(${activeX}px, ${activeY}px)`,
+                    transition: 'transform 0.18s ease-out',
+                  }}
                 >
-                  {/* Subtle track background line */}
-                  <path
-                    d={pathData}
-                    fill="none"
-                    stroke="#e5e5e5"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  {/* Black track line */}
-                  <path
-                    d={pathData}
-                    fill="none"
-                    stroke="#000000"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                  {/* Active Indicator sliding along the troughs and valleys */}
-                  <g
-                    style={{
-                      transform: `translate(${activeX}px, ${activeY}px)`,
-                      transition: 'transform 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
-                    }}
-                  >
-                    <circle
-                      r="6"
-                      fill="#ffe600"
-                      stroke="#000000"
-                      strokeWidth="2.5"
-                    />
-                    <circle r="1.8" fill="#000000" />
-                  </g>
-                </svg>
+                  <circle r="4" fill="#f4d03f" stroke="#171614" strokeWidth="1.25" />
+                </g>
+              </svg>
 
-                {/* Headings List */}
-                <div className="relative flex flex-col">
-                  {currentPage.toc.map((item) => {
-                    const isActive = activeHeadingId === item.id
-                    const isSub = item.depth === 3
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => scrollToHeading(item.id)}
-                        className={`text-left text-xs font-bold uppercase transition flex items-center group ${
-                          isSub ? 'pl-9' : 'pl-6'
-                        }`}
-                        style={{ height: ITEM_HEIGHT }}
-                      >
-                        <span
-                          className={`truncate transition-all ${
-                            isActive
-                              ? 'bg-[#ffe600] text-black border border-black px-2 py-0.5 shadow-[2px_2px_0px_#000] font-black'
-                              : isSub
-                              ? 'text-neutral-500 hover:text-black hover:translate-x-0.5'
-                              : 'text-neutral-900 hover:text-black font-extrabold hover:translate-x-0.5'
-                          }`}
-                        >
-                          {item.title}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Action Box at bottom of TOC */}
-              <div className="mt-6 pt-4 border-t-2 border-black space-y-2">
-                <button
-                  onClick={startNewForm}
-                  className="w-full bg-[#ffe600] text-black font-black uppercase text-xs py-2 border-2 border-black shadow-[2px_2px_0px_#000] hover:bg-[#facc15] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
-                >
-                  NEW FORM ⚡
-                </button>
+              <div className="relative flex flex-col">
+                {currentPage.toc.map((item) => {
+                  const isActive = activeHeadingId === item.id
+                  const isSub = item.depth === 3
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => scrollToHeading(item.id)}
+                      className={`flex items-center text-left text-[12px] leading-snug transition-colors ${
+                        isSub ? 'pl-8' : 'pl-5'
+                      } ${
+                        isActive ? 'font-medium text-ink' : 'text-ink-subtle hover:text-ink'
+                      }`}
+                      style={{ minHeight: ITEM_HEIGHT }}
+                    >
+                      <span>{item.title}</span>
+                    </button>
+                  )
+                })}
               </div>
             </div>
           </aside>
-
         </div>
       </div>
 
-      {/* Footer */}
-      <footer className="border-t-2 border-black bg-white py-10 px-6 text-xs font-mono font-bold mt-20">
-        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row justify-between items-center gap-6">
-          <div className="flex items-center gap-3">
-            <LogoMark className="h-6 w-6" />
-            <span className="text-sm font-black uppercase tracking-wider">
-              FOLLY.SO // DOCS & HOW-TO
-            </span>
+      <footer className="mt-16 border-t border-line bg-surface px-6 py-8 text-[12px] text-ink-muted">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="flex items-center gap-2">
+            <LogoMark className="h-5 w-5 text-[10px]" />
+            <span className="font-medium text-ink">folly.so</span>
           </div>
-          <div className="flex gap-6 uppercase text-neutral-600">
-            <Link to="/" className="hover:text-black hover:underline">Home</Link>
-            <Link to="/forms" className="hover:text-black hover:underline">Dashboard</Link>
-            <a href="https://github.com/dionjoshualobo/folly.so" target="_blank" rel="noreferrer" className="hover:text-black hover:underline">GitHub</a>
+          <div className="flex gap-5">
+            <Link to="/" className="hover:text-ink">Home</Link>
+            <Link to="/forms" className="hover:text-ink">Workspace</Link>
+            <a href="https://github.com/dionjoshualobo/folly.so" target="_blank" rel="noreferrer" className="hover:text-ink">GitHub</a>
           </div>
-          <span className="text-neutral-500">© 2026 FOLLY.SO · OPEN SOURCE FORM REVOLUTION</span>
+          <span className="text-ink-subtle">Open-source form builder</span>
         </div>
       </footer>
     </div>
@@ -670,88 +568,79 @@ export default function Docs() {
 }
 
 /* =========================================================================
-   SUB-PAGE COMPONENTS (Clean, modular, and focused)
+   Sub-page components
    ========================================================================= */
+
+const H2_CLS = 'text-[22px] font-semibold tracking-tight text-ink scroll-mt-24'
+const H3_CLS = 'text-[16px] font-semibold text-ink scroll-mt-24'
+const P_CLS = 'text-[15px] leading-relaxed text-ink-muted'
+const CODE_BLOCK_CLS =
+  'overflow-x-auto rounded-md border border-line bg-[#18191d] p-4 font-mono text-[12px] leading-relaxed text-[#f3f2ef]'
+const INLINE_CODE_CLS = 'rounded bg-subtle px-1.5 py-0.5 font-mono text-[12px] text-ink'
+const TABLE_WRAP_CLS = 'overflow-x-auto rounded-md border border-line bg-surface'
 
 function IntroductionDoc() {
   return (
-    <div className="space-y-12">
-      <section id="what-is-folly" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ffe600] border-2 border-black inline-block" />
-          What is Folly?
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed">
-          <strong>Folly</strong> is a free, self-hostable, neo-brutalist form builder. Instead of wrestling with rigid sidebar inspectors, multi-tab forms, and artificial response billing tiers, you compose questions directly on a clean document canvas—just like writing in a Notion document.
+    <div className="space-y-10">
+      <section id="what-is-folly" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>What is Folly?</h2>
+        <p className={P_CLS}>
+          Folly is an open-source, self-hostable form builder designed around a calm document canvas. Instead of dragging widgets out of nested sidebars, you write questions like a Notion page, press <kbd className="ui-kbd">/</kbd> to insert fields, and publish straight to your own Postgres database.
         </p>
       </section>
 
-      <section id="core-philosophy" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#5ce1e6] border-2 border-black inline-block" />
-          Core Philosophy
-        </h2>
-        
-        <div id="unlimited-intake" className="border-2 border-black bg-white p-5 shadow-[4px_4px_0px_#000] space-y-2 scroll-mt-24">
-          <div className="font-mono text-xs font-black uppercase bg-[#00ef84] text-black px-2 py-0.5 border border-black w-fit">
-            PRINCIPLE 01 // UNLIMITED RESPONSES
-          </div>
-          <h3 className="text-lg font-black uppercase">Zero Paywalls on Submissions</h3>
-          <p className="text-sm font-medium text-neutral-700 leading-relaxed">
-            Most commercial form platforms cap free accounts at 10 to 100 responses before locking submissions behind a $39–$99/month subscription. Folly never caps responses. Whether you collect 5 responses or 500,000, your intake remains 100% free.
+      <section id="core-philosophy" className="space-y-4 scroll-mt-24">
+        <h2 className={H2_CLS}>Core principles</h2>
+        <div id="unlimited-intake" className="rounded-md border border-line bg-surface p-5 scroll-mt-24">
+          <h3 className={H3_CLS}>No response caps</h3>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-muted">
+            Self-hosted on your own PostgreSQL instance with no paywalls, response limits, or third-party tracking pixels.
           </p>
         </div>
-
-        <div id="notion-editor" className="border-2 border-black bg-white p-5 shadow-[4px_4px_0px_#000] space-y-2 scroll-mt-24">
-          <div className="font-mono text-xs font-black uppercase bg-[#ffe600] text-black px-2 py-0.5 border border-black w-fit">
-            PRINCIPLE 02 // KEYBOARD NATIVE
-          </div>
-          <h3 className="text-lg font-black uppercase">Document-First Canvas</h3>
-          <p className="text-sm font-medium text-neutral-700 leading-relaxed">
-            Building forms shouldn't feel like filling out tax software. Type <code className="bg-neutral-100 px-1 border border-black font-mono font-bold">/</code> on any line to summon inputs, drag question handles to reorder, and split rows into columns side-by-side naturally.
+        <div id="notion-editor" className="rounded-md border border-line bg-surface p-5 scroll-mt-24">
+          <h3 className={H3_CLS}>Keyboard-first document canvas</h3>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-ink-muted">
+            Type <code className={INLINE_CODE_CLS}>/</code> at the start of any line to insert inputs, choices, ratings, or page breaks. Reorder with <kbd className="ui-kbd">Alt+↑↓</kbd> and duplicate with <kbd className="ui-kbd">⌘D</kbd>.
           </p>
         </div>
       </section>
 
-      <section id="quick-comparison" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ff90e8] border-2 border-black inline-block" />
-          Folly vs. The Monopolies
-        </h2>
-        <div className="overflow-x-auto border-2 border-black shadow-[4px_4px_0px_#000]">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="bg-black text-white uppercase border-b-2 border-black">
+      <section id="quick-comparison" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Comparison</h2>
+        <div className={TABLE_WRAP_CLS}>
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-line bg-canvas text-[12px] font-medium text-ink-muted">
               <tr>
-                <th className="p-3">Feature</th>
-                <th className="p-3 bg-neutral-800">Folly.so</th>
+                <th className="p-3">Capability</th>
+                <th className="p-3 text-ink">Folly</th>
                 <th className="p-3">Typeform</th>
                 <th className="p-3">Tally Free</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y-2 divide-black font-bold">
+            <tbody className="divide-y divide-line">
               <tr>
-                <td className="p-3 bg-neutral-50">Response Limit</td>
-                <td className="p-3 bg-[#ffe600] text-black">UNLIMITED</td>
-                <td className="p-3 text-red-600">10 / month</td>
-                <td className="p-3">Unlimited</td>
+                <td className="p-3 text-ink-muted">Responses</td>
+                <td className="p-3 font-medium text-ink">Unlimited (self-hosted)</td>
+                <td className="p-3 text-ink-muted">10 / month</td>
+                <td className="p-3 text-ink-muted">Unlimited</td>
               </tr>
               <tr>
-                <td className="p-3 bg-neutral-50">Custom CSS</td>
-                <td className="p-3 bg-[#ffe600] text-black">FREE (.q, .q1, etc.)</td>
-                <td className="p-3 text-red-600">Enterprise ($99/mo)</td>
-                <td className="p-3 text-red-600">Pro ($29/mo)</td>
+                <td className="p-3 text-ink-muted">Custom CSS</td>
+                <td className="p-3 font-medium text-ink">Included</td>
+                <td className="p-3 text-ink-muted">Enterprise</td>
+                <td className="p-3 text-ink-muted">Pro</td>
               </tr>
               <tr>
-                <td className="p-3 bg-neutral-50">Self-Hostable</td>
-                <td className="p-3 bg-[#ffe600] text-black">YES (Docker Compose)</td>
-                <td className="p-3 text-red-600">No</td>
-                <td className="p-3 text-red-600">No</td>
+                <td className="p-3 text-ink-muted">Self-hostable</td>
+                <td className="p-3 font-medium text-ink">Yes (Docker Compose)</td>
+                <td className="p-3 text-ink-muted">No</td>
+                <td className="p-3 text-ink-muted">No</td>
               </tr>
               <tr>
-                <td className="p-3 bg-neutral-50">Password Protection</td>
-                <td className="p-3 bg-[#ffe600] text-black">INCLUDED</td>
-                <td className="p-3 text-red-600">Plus ($59/mo)</td>
-                <td className="p-3 text-red-600">Pro ($29/mo)</td>
+                <td className="p-3 text-ink-muted">MCP server</td>
+                <td className="p-3 font-medium text-ink">Built in</td>
+                <td className="p-3 text-ink-muted">No</td>
+                <td className="p-3 text-ink-muted">No</td>
               </tr>
             </tbody>
           </table>
@@ -763,123 +652,80 @@ function IntroductionDoc() {
 
 function ArchitectureDoc() {
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       <section id="system-overview" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ffe600] border-2 border-black inline-block" />
-          High-Level System Overview
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed">
-          Folly follows a modern <strong>client-owned data model</strong>: the browser holds full structural authority over the form graph, while the backend serves as a high-speed, lightweight JSONB persistence layer.
+        <h2 className={H2_CLS}>System topology</h2>
+        <p className={P_CLS}>
+          Folly keeps the architecture intentionally small: a React SPA holding optimistic state in Zustand, backed by an Express 5 API persisting JSONB documents in PostgreSQL.
         </p>
-
-        <div className="border-2 border-black bg-white p-5 shadow-[4px_4px_0px_#000] font-mono text-xs space-y-4">
-          <div className="font-bold text-neutral-500 uppercase">// SYSTEM TOPOLOGY</div>
-          <div className="grid sm:grid-cols-3 gap-3 text-center">
-            <div className="border-2 border-black bg-[#ffe600] p-3 shadow-[2px_2px_0px_#000]">
-              <div className="font-black">CLIENT (VITE + REACT)</div>
-              <div className="text-[10px] mt-1 font-bold">Zustand State Store + Optimistic Mutations</div>
-            </div>
-            <div className="border-2 border-black bg-[#5ce1e6] p-3 shadow-[2px_2px_0px_#000]">
-              <div className="font-black">API (EXPRESS 5)</div>
-              <div className="text-[10px] mt-1 font-bold">Node.js Server + Static Delivery (:3001)</div>
-            </div>
-            <div className="border-2 border-black bg-[#ff90e8] p-3 shadow-[2px_2px_0px_#000]">
-              <div className="font-black">STORAGE (POSTGRESQL)</div>
-              <div className="text-[10px] mt-1 font-bold">JSONB Document Engine (Port 5440)</div>
-            </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-md border border-line bg-surface p-4">
+            <div className="font-mono text-[11px] text-ink-subtle">Frontend</div>
+            <div className="mt-1 text-[14px] font-semibold text-ink">React 18 + Vite</div>
+            <div className="mt-1 text-[12px] text-ink-muted">Zustand store with optimistic updates</div>
+          </div>
+          <div className="rounded-md border border-line bg-surface p-4">
+            <div className="font-mono text-[11px] text-ink-subtle">API</div>
+            <div className="mt-1 text-[14px] font-semibold text-ink">Express 5</div>
+            <div className="mt-1 text-[12px] text-ink-muted">REST + static SPA delivery on :3001</div>
+          </div>
+          <div className="rounded-md border border-line bg-surface p-4">
+            <div className="font-mono text-[11px] text-ink-subtle">Storage</div>
+            <div className="mt-1 text-[14px] font-semibold text-ink">PostgreSQL 16</div>
+            <div className="mt-1 text-[12px] text-ink-muted">JSONB forms & submissions on :5440</div>
           </div>
         </div>
       </section>
 
-      <section id="client-architecture" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#5ce1e6] border-2 border-black inline-block" />
-          Client Architecture (SPA)
-        </h2>
-
+      <section id="client-architecture" className="space-y-5 scroll-mt-24">
+        <h2 className={H2_CLS}>Client architecture</h2>
         <div id="optimistic-persistence" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Optimistic State & 350ms Debounced Sync</h3>
-          <p className="font-medium text-neutral-800 text-sm leading-relaxed">
-            Every keystroke, block addition, and theme change updates the in-memory Zustand store instantly (<code className="font-mono bg-neutral-100 px-1 border border-black">src/store.ts</code>). Changes are mirrored to the Express API with an automatic 350ms debounce timer, ensuring zero input lag on typing while maintaining continuous persistence.
+          <h3 className={H3_CLS}>Optimistic sync</h3>
+          <p className={P_CLS}>
+            Edits apply immediately to the in-memory store (<code className={INLINE_CODE_CLS}>src/store.ts</code>) and flush to <code className={INLINE_CODE_CLS}>PATCH /api/forms/:id</code> on a 350ms debounce.
           </p>
         </div>
-
         <div id="hardened-state-machine" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Respondent State Machine</h3>
-          <p className="font-medium text-neutral-800 text-sm leading-relaxed">
-            In public forms (<code className="font-mono bg-neutral-100 px-1 border border-black">src/pages/PublicForm.tsx</code>), page navigation uses a hardened state machine:
+          <h3 className={H3_CLS}>Form navigation</h3>
+          <p className={P_CLS}>
+            Public forms split pages canonically via <code className={INLINE_CODE_CLS}>splitBlocksByPage()</code>, skip intermediate pages whose questions are all hidden by logic, and track jumps in a history stack so Back always returns to the page the respondent actually visited.
           </p>
-          <ul className="space-y-2 text-sm font-bold text-neutral-800">
-            <li className="flex items-start gap-2">
-              <span className="text-[#00ef84]">✔</span>
-              <span><strong>Canonical Partitioning:</strong> Pages are split stably via <code className="font-mono bg-neutral-100 px-1 border border-black">splitBlocksByPage()</code> so page jumps never desync when blocks are conditionally hidden.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-[#00ef84]">✔</span>
-              <span><strong>Empty Page Skipping:</strong> If conditional rules hide all questions on an intermediate page, the navigator auto-advances to the next visible page or transitions directly to submit.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-[#00ef84]">✔</span>
-              <span><strong>History Stack:</strong> A dedicated <code className="font-mono bg-neutral-100 px-1 border border-black">pageHistory</code> array records each jump, enabling safe, non-cyclic Back button navigation.</span>
-            </li>
-          </ul>
         </div>
       </section>
 
-      <section id="backend-database" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#00ef84] border-2 border-black inline-block" />
-          Backend & Database Architecture
-        </h2>
-
-        <div id="jsonb-documents" className="space-y-3 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">PostgreSQL JSONB Document Storage</h3>
-          <p className="font-medium text-neutral-800 text-sm leading-relaxed">
-            Instead of managing dozens of fragile relational tables (blocks, options, conditions, settings), Folly stores each form and submission as a first-class <strong>JSONB document</strong> in PostgreSQL.
-          </p>
-          <div className="border-2 border-black bg-neutral-900 text-neutral-100 p-4 font-mono text-xs overflow-x-auto">
-            <pre>{`-- Core Database Tables (server/index.mjs)
-CREATE TABLE IF NOT EXISTS forms (
-  id TEXT PRIMARY KEY,
-  data JSONB NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+      <section id="backend-database" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Database schema</h2>
+        <div className={CODE_BLOCK_CLS}>
+          <pre>{`CREATE TABLE IF NOT EXISTS forms (
+  id text PRIMARY KEY,
+  data jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS submissions (
-  id TEXT PRIMARY KEY,
-  form_id TEXT REFERENCES forms(id) ON DELETE CASCADE,
-  data JSONB NOT NULL,
-  submitted_at TIMESTAMPTZ DEFAULT NOW()
+  id text PRIMARY KEY,
+  form_id text NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
+  data jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
 );`}</pre>
-          </div>
         </div>
       </section>
 
-      <section id="data-flow-diagram" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ff90e8] border-2 border-black inline-block" />
-          End-to-End Data Flow
-        </h2>
-        <div className="border-2 border-black bg-white p-5 shadow-[4px_4px_0px_#000] font-mono text-xs space-y-3">
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <span className="border-2 border-black px-2 py-1 bg-[#ffe600] font-black">CREATOR</span>
-            <span>→</span>
-            <span className="border-2 border-black px-2 py-1 bg-white font-bold">Vite Canvas Editor</span>
-            <span>→</span>
-            <span className="border-2 border-black px-2 py-1 bg-[#5ce1e6] font-bold">PUT /api/forms/:id</span>
-            <span>→</span>
-            <span className="border-2 border-black px-2 py-1 bg-[#00ef84] font-bold">Postgres JSONB</span>
+      <section id="data-flow-diagram" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Data flow</h2>
+        <div className="space-y-3 rounded-md border border-line bg-surface p-4 font-mono text-[12px] text-ink-muted">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded bg-subtle px-2 py-0.5 text-ink">Creator</span> →
+            <span>Editor</span> →
+            <span className="rounded bg-subtle px-2 py-0.5 text-ink">PATCH /api/forms/:id</span> →
+            <span>Postgres JSONB</span>
           </div>
-          <div className="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t-2 border-black">
-            <span className="border-2 border-black px-2 py-1 bg-[#ff90e8] font-black">RESPONDENT</span>
-            <span>→</span>
-            <span className="border-2 border-black px-2 py-1 bg-white font-bold">PublicForm (/r/:id)</span>
-            <span>→</span>
-            <span className="border-2 border-black px-2 py-1 bg-[#5ce1e6] font-bold">POST /api/submissions/:id</span>
-            <span>→</span>
-            <span className="border-2 border-black px-2 py-1 bg-[#00ef84] font-bold">Postgres JSONB</span>
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            <span className="rounded bg-subtle px-2 py-0.5 text-ink">Respondent</span> →
+            <span>PublicForm (/r/:id)</span> →
+            <span className="rounded bg-subtle px-2 py-0.5 text-ink">POST /api/forms/:id/submissions</span> →
+            <span>Postgres JSONB</span>
           </div>
         </div>
       </section>
@@ -889,103 +735,50 @@ CREATE TABLE IF NOT EXISTS submissions (
 
 function HowToUseDoc() {
   return (
-    <div className="space-y-12">
-      <section id="canvas-model" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ffe600] border-2 border-black inline-block" />
-          The Document Canvas
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed">
-          The editor in Folly functions like a live, interactive document. You click any line to begin writing your question prompt, customize descriptions, or press <kbd className="font-mono border border-black bg-white px-1.5 py-0.5 text-xs shadow-[1px_1px_0px_#000] font-bold">/</kbd> to insert any block.
+    <div className="space-y-10">
+      <section id="canvas-model" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Document canvas</h2>
+        <p className={P_CLS}>
+          Click any line to write a question directly. Type <kbd className="ui-kbd">/</kbd> at the start of a line (or after a space) to insert a block. Regular slashes inside URLs or phrases like <code className={INLINE_CODE_CLS}>and/or</code> do not open the menu.
         </p>
       </section>
 
-      <section id="slash-menu" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#5ce1e6] border-2 border-black inline-block" />
-          Slash Menu (/) & Shortcuts
-        </h2>
-        <p className="font-medium text-neutral-800 text-sm leading-relaxed">
-          Pressing slash <code className="bg-[#ffe600] text-black px-1 border border-black font-mono font-bold text-xs">/</code> summons the block picker menu right at your cursor. You can filter by typing keywords (e.g. <code className="font-mono bg-neutral-100 px-1 border border-black">/choice</code>, <code className="font-mono bg-neutral-100 px-1 border border-black">/date</code>, <code className="font-mono bg-neutral-100 px-1 border border-black">/nps</code>) and hit Enter.
-        </p>
-
-        <div id="keyboard-navigation" className="overflow-x-auto border-2 border-black shadow-[4px_4px_0px_#000] scroll-mt-24">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="bg-black text-white uppercase border-b-2 border-black">
+      <section id="slash-menu" className="space-y-4 scroll-mt-24">
+        <h2 className={H2_CLS}>Slash menu & keys</h2>
+        <div id="keyboard-navigation" className={TABLE_WRAP_CLS}>
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-line bg-canvas text-[12px] font-medium text-ink-muted">
               <tr>
-                <th className="p-3">Key</th>
-                <th className="p-3">Function</th>
-                <th className="p-3">Behavior</th>
+                <th className="p-3">Shortcut</th>
+                <th className="p-3">Action</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y-2 divide-black font-bold">
-              <tr>
-                <td className="p-3 bg-neutral-50"><kbd className="border border-black px-1.5 py-0.5 bg-white shadow-[1px_1px_0px_#000]">/</kbd></td>
-                <td className="p-3">Trigger Palette</td>
-                <td className="p-3 text-neutral-600">Opens block inserter</td>
-              </tr>
-              <tr>
-                <td className="p-3 bg-neutral-50"><kbd className="border border-black px-1.5 py-0.5 bg-white shadow-[1px_1px_0px_#000]">Enter</kbd></td>
-                <td className="p-3">New Question Block</td>
-                <td className="p-3 text-neutral-600">Appends next field below</td>
-              </tr>
-              <tr>
-                <td className="p-3 bg-neutral-50"><kbd className="border border-black px-1.5 py-0.5 bg-white shadow-[1px_1px_0px_#000]">Backspace</kbd></td>
-                <td className="p-3">Remove Block</td>
-                <td className="p-3 text-neutral-600">Deletes current empty block</td>
-              </tr>
-              <tr>
-                <td className="p-3 bg-neutral-50"><kbd className="border border-black px-1.5 py-0.5 bg-white shadow-[1px_1px_0px_#000]">**text**</kbd></td>
-                <td className="p-3">Bold Text</td>
-                <td className="p-3 text-neutral-600">Converts inline to bold</td>
-              </tr>
+            <tbody className="divide-y divide-line">
+              <tr><td className="p-3"><kbd className="ui-kbd">/</kbd></td><td className="p-3 text-ink-muted">Open block picker</td></tr>
+              <tr><td className="p-3"><kbd className="ui-kbd">Enter</kbd></td><td className="p-3 text-ink-muted">Insert next block below</td></tr>
+              <tr><td className="p-3"><kbd className="ui-kbd">Backspace</kbd></td><td className="p-3 text-ink-muted">Remove empty block</td></tr>
+              <tr><td className="p-3"><kbd className="ui-kbd">Alt+↑ / ↓</kbd></td><td className="p-3 text-ink-muted">Move active block up or down</td></tr>
+              <tr><td className="p-3"><kbd className="ui-kbd">⌘D</kbd></td><td className="p-3 text-ink-muted">Duplicate active block</td></tr>
+              <tr><td className="p-3"><kbd className="ui-kbd">⌘Z / ⌘⇧Z</kbd></td><td className="p-3 text-ink-muted">Undo / redo</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section id="block-palette" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#00ef84] border-2 border-black inline-block" />
-          Available Block Types
-        </h2>
-
-        <div id="input-fields" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Input & Text Fields</h3>
-          <p className="text-sm font-medium text-neutral-700">
-            <strong>Short Text</strong> (names/titles), <strong>Long Text</strong> (paragraphs/feedback), <strong>Email</strong> (RFC syntax checked), <strong>Phone</strong> (international dial codes), <strong>Number</strong> (min/max range), <strong>Date & Time</strong>, <strong>Address</strong>, and <strong>File Upload</strong>.
-          </p>
-        </div>
-
-        <div id="choice-selectors" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Choices, Badges & Options</h3>
-          <p className="text-sm font-medium text-neutral-700">
-            <strong>Multiple Choice</strong> (radio-style single select), <strong>Checkboxes</strong> (multi-select), and <strong>Dropdown</strong> menus. Each item includes auto-generated letter badges (A, B, C...) and an optional write-in "Other" option.
-          </p>
-        </div>
-
-        <div id="scales-ratings" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Ratings, NPS & Drag-to-Rank</h3>
-          <p className="text-sm font-medium text-neutral-700">
-            <strong>Star Rating</strong> (1–5 or 1–10 stars), <strong>Net Promoter Score (NPS)</strong> (0–10 Detractor to Promoter scale), <strong>Opinion Scale</strong>, <strong>Matrix Grid</strong> (evaluate rows against scale columns), and <strong>Drag-to-Rank</strong> (drag options to prioritize).
-          </p>
-        </div>
-
-        <div id="structural-media" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Media, Embeds & Pages</h3>
-          <p className="text-sm font-medium text-neutral-700">
-            <strong>Headings (H1–H3)</strong>, <strong>Paragraphs</strong>, <strong>Dividers</strong>, <strong>Image Uploads</strong>, <strong>Page Breaks</strong> (for multi-step flows), <strong>Thank You Pages</strong>, and <strong>Live Embeds</strong> (YouTube, Vimeo, Figma, Loom, Spotify).
-          </p>
-        </div>
+      <section id="block-palette" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Block types</h2>
+        <ul className="space-y-2 text-[14px] leading-relaxed text-ink-muted">
+          <li><strong className="font-medium text-ink">Inputs:</strong> Short text, Long text, Number, Email, Phone, Link, Date, Time, File upload, Address, Signature, Payment.</li>
+          <li><strong className="font-medium text-ink">Choices:</strong> Multiple choice, Checkbox, Dropdown, Multi-select, Ranking, Matrix.</li>
+          <li><strong className="font-medium text-ink">Scales:</strong> Rating, CSAT (1–5), Linear scale, NPS (0–10), Score calculation.</li>
+          <li><strong className="font-medium text-ink">Structure:</strong> Headings (H1–H3), Label, Text, Divider, Image, Embed, Page break, Thank-you page.</li>
+        </ul>
       </section>
 
-      <section id="multi-column-splits" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ff90e8] border-2 border-black inline-block" />
-          Multi-Column Drag Splitting
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          Want First Name and Last Name on the same horizontal row? Grab the 6-dot drag handle on any block, drag it towards the left or right edge of an adjacent question, and drop it when the blue column guide lights up. Folly automatically creates responsive CSS Grid multi-column rows.
+      <section id="multi-column-splits" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Multi-column rows</h2>
+        <p className={P_CLS}>
+          Drag a block’s grip handle toward the left or right edge of another block until the vertical marker appears. Columns collapse to a single stack automatically below <code className={INLINE_CODE_CLS}>576px</code>.
         </p>
       </section>
     </div>
@@ -994,66 +787,31 @@ function HowToUseDoc() {
 
 function LogicAndRoutingDoc() {
   return (
-    <div className="space-y-12">
-      <section id="conditional-rules" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ffe600] border-2 border-black inline-block" />
-          Conditional Show / Hide Rules
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          Click the <span className="font-mono font-bold bg-[#ffe600] px-1 border border-black text-xs">LOGIC</span> button in the top action bar to define routing rules.
+    <div className="space-y-10">
+      <section id="conditional-rules" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Show / hide rules</h2>
+        <p className={P_CLS}>
+          Open any block’s settings gear to add visibility conditions. Multiple conditions combine with logical AND; review all active rules inside the <strong className="font-medium text-ink">Logic</strong> drawer.
         </p>
-        <div className="border-2 border-black bg-white p-4 shadow-[3px_3px_0px_#000] font-mono text-xs space-y-2">
-          <div className="font-bold text-neutral-500 uppercase">// EXAMPLE CONDITIONAL RULES</div>
-          <div className="bg-neutral-50 p-3 border border-black space-y-1">
-            <div><span className="text-purple-600 font-bold">SHOW</span> "T-Shirt Size" <span className="text-blue-600 font-bold">IF</span> "Will you attend in person?" <span className="text-emerald-600 font-bold">EQUALS</span> "Yes"</div>
-            <div><span className="text-rose-600 font-bold">HIDE</span> "Parent Consent" <span className="text-blue-600 font-bold">IF</span> "Age" <span className="text-emerald-600 font-bold">GREATER THAN</span> 18</div>
-          </div>
+      </section>
+      <section id="page-jumps" className="space-y-4 scroll-mt-24">
+        <h2 className={H2_CLS}>Page jumps</h2>
+        <div id="empty-page-skipping" className="space-y-1.5 scroll-mt-24">
+          <h3 className={H3_CLS}>Empty page skipping</h3>
+          <p className={P_CLS}>If conditions hide every question on an intermediate page, the form skips straight to the next visible page or submits.</p>
+        </div>
+        <div id="history-back-safety" className="space-y-1.5 scroll-mt-24">
+          <h3 className={H3_CLS}>Back navigation</h3>
+          <p className={P_CLS}>Clicking Back pops the exact previously visited page from a history stack rather than decrementing blindly.</p>
         </div>
       </section>
-
-      <section id="page-jumps" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#5ce1e6] border-2 border-black inline-block" />
-          Page Navigation & Jumps
-        </h2>
-
-        <div id="empty-page-skipping" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Empty Page Auto-Skipping</h3>
-          <p className="font-medium text-neutral-800 text-sm leading-relaxed">
-            In multi-page forms, if user answers cause all questions on Page 2 to become hidden, Folly detects this automatically and advances straight to Page 3 (or triggers form submission if no visible questions remain).
-          </p>
-        </div>
-
-        <div id="history-back-safety" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Traversal History & Back Safety</h3>
-          <p className="font-medium text-neutral-800 text-sm leading-relaxed">
-            When respondents click "Back", Folly pops the exact page from an internal history stack rather than blindly doing <code className="font-mono bg-neutral-100 px-1 border border-black">currentPage - 1</code>. This prevents respondents from getting stuck in branching loops.
-          </p>
-        </div>
+      <section id="answer-piping" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Answer piping (@)</h2>
+        <p className={P_CLS}>Reference prior answers or hidden URL parameters in headings, questions, or the thank-you screen using <code className={INLINE_CODE_CLS}>@FieldName</code>.</p>
       </section>
-
-      <section id="answer-piping" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#00ef84] border-2 border-black inline-block" />
-          Dynamic Answer Piping (@)
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          Type <code className="bg-[#ffe600] px-1.5 py-0.5 border border-black font-mono font-bold text-xs">@</code> anywhere in a question title or description to recall an answer given earlier.
-        </p>
-        <div className="border-2 border-black bg-white p-4 shadow-[3px_3px_0px_#000] text-sm font-bold">
-          "Welcome <span className="bg-[#5ce1e6] px-1 border border-black">@Name</span>! How many people are on your team?"
-        </div>
-      </section>
-
-      <section id="quiz-scoring" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ff90e8] border-2 border-black inline-block" />
-          Quiz Scoring & Point Calculations
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          Assign point values to options (e.g. Correct = 10, Wrong = 0). Add a <strong>Score Block</strong> to calculate sums or evaluate final scores for pass/fail thank-you messages.
-        </p>
+      <section id="quiz-scoring" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Quiz scoring</h2>
+        <p className={P_CLS}>Mark correct options and point values in block settings, or insert a Score block to sum earlier numeric and rated answers.</p>
       </section>
     </div>
   )
@@ -1061,95 +819,52 @@ function LogicAndRoutingDoc() {
 
 function CustomCssDoc({ onCopy, copiedIdx }: { onCopy: (code: string, idx: number) => void; copiedIdx: number | null }) {
   return (
-    <div className="space-y-12">
-      <section id="css-architecture" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ffe600] border-2 border-black inline-block" />
-          CSS Engine Architecture
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          Folly injects custom styles into a scoped stylesheet within the form runner. Every question block, input wrapper, choice card, and letter badge receives deterministic CSS classes and data attributes.
+    <div className="space-y-10">
+      <section id="css-architecture" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>How CSS applies</h2>
+        <p className={P_CLS}>
+          Paste rules into <strong className="font-medium text-ink">Design → CSS</strong> inside the editor. Changes autosave and inject directly into the public form runner.
         </p>
       </section>
 
-      <section id="question-selectors" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#5ce1e6] border-2 border-black inline-block" />
-          Question-Level Selectors
-        </h2>
-
-        <div className="overflow-x-auto border-2 border-black shadow-[4px_4px_0px_#000]">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="bg-black text-white uppercase border-b-2 border-black">
+      <section id="question-selectors" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Selectors</h2>
+        <div className={TABLE_WRAP_CLS}>
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-line bg-canvas text-[12px] font-medium text-ink-muted">
               <tr>
                 <th className="p-3">Selector</th>
-                <th className="p-3">Target Element</th>
-                <th className="p-3">Sample CSS Rule</th>
+                <th className="p-3">Target</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y-2 divide-black font-bold">
-              <tr id="all-questions" className="scroll-mt-24">
-                <td className="p-3 bg-neutral-50"><code className="text-blue-600">.q</code></td>
-                <td className="p-3">Every question wrapper on form</td>
-                <td className="p-3 font-mono text-neutral-600">border-left: 4px solid #000;</td>
-              </tr>
-              <tr id="numbered-questions" className="scroll-mt-24">
-                <td className="p-3 bg-neutral-50"><code className="text-blue-600">.q1</code>, <code className="text-blue-600">.q2</code></td>
-                <td className="p-3">Target by question number (1, 2...)</td>
-                <td className="p-3 font-mono text-neutral-600">background: #ffe600;</td>
-              </tr>
-              <tr>
-                <td className="p-3 bg-neutral-50"><code className="text-blue-600">.q-multi</code></td>
-                <td className="p-3">All Multiple Choice questions</td>
-                <td className="p-3 font-mono text-neutral-600">margin-bottom: 2rem;</td>
-              </tr>
-              <tr id="options-and-badges" className="scroll-mt-24">
-                <td className="p-3 bg-neutral-50"><code className="text-blue-600">.q-option</code></td>
-                <td className="p-3">Choice option cards</td>
-                <td className="p-3 font-mono text-neutral-600">box-shadow: 4px 4px 0px #000;</td>
-              </tr>
-              <tr>
-                <td className="p-3 bg-neutral-50"><code className="text-blue-600">.q-badge</code></td>
-                <td className="p-3">The letter badge ('A', 'B')</td>
-                <td className="p-3 font-mono text-neutral-600">border-radius: 9999px;</td>
-              </tr>
-              <tr>
-                <td className="p-3 bg-neutral-50"><code className="text-blue-600">.q-label</code></td>
-                <td className="p-3">The text inside an option</td>
-                <td className="p-3 font-mono text-neutral-600">font-weight: 800;</td>
-              </tr>
+            <tbody className="divide-y divide-line">
+              <tr><td className="p-3"><code className={INLINE_CODE_CLS}>.q</code> / <code className={INLINE_CODE_CLS}>.tally-question</code></td><td className="p-3 text-ink-muted">Every visible question block</td></tr>
+              <tr><td className="p-3"><code className={INLINE_CODE_CLS}>.q1</code>, <code className={INLINE_CODE_CLS}>.q2</code>…</td><td className="p-3 text-ink-muted">Visible question by index</td></tr>
+              <tr><td className="p-3"><code className={INLINE_CODE_CLS}>.q-option</code> / <code className={INLINE_CODE_CLS}>.q-badge</code></td><td className="p-3 text-ink-muted">Choice rows and letter keycaps</td></tr>
+              <tr><td className="p-3"><code className={INLINE_CODE_CLS}>.tally-form-title</code></td><td className="p-3 text-ink-muted">Title and description header</td></tr>
+              <tr><td className="p-3"><code className={INLINE_CODE_CLS}>.tally-submit-button</code></td><td className="p-3 text-ink-muted">Next / Submit button</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section id="copyable-recipes" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ff90e8] border-2 border-black inline-block" />
-          Copyable Custom CSS Themes
-        </h2>
-        <p className="font-medium text-neutral-800 text-sm leading-relaxed">
-          Open the <strong>THEME</strong> drawer in your form editor, paste any snippet into <strong>Custom CSS</strong>, and hit save:
-        </p>
-
-        <div className="space-y-4">
-          {CSS_RECIPES.map((recipe, idx) => (
-            <div key={recipe.name} className="border-2 border-black bg-white shadow-[3px_3px_0px_#000]">
-              <div className="bg-black text-white px-4 py-2 flex items-center justify-between font-mono text-xs font-bold">
-                <span className="uppercase">{recipe.name}</span>
-                <button
-                  onClick={() => onCopy(recipe.code, idx)}
-                  className="bg-[#ffe600] text-black px-2 py-0.5 border border-black font-black uppercase text-[10px] hover:bg-white transition"
-                >
-                  {copiedIdx === idx ? 'COPIED ✓' : 'COPY CSS 📋'}
-                </button>
-              </div>
-              <div className="p-4 bg-neutral-900 text-neutral-100 font-mono text-xs overflow-x-auto">
-                <pre>{recipe.code}</pre>
-              </div>
+      <section id="copyable-recipes" className="space-y-4 scroll-mt-24">
+        <h2 className={H2_CLS}>Starter recipes</h2>
+        {CSS_RECIPES.map((recipe, idx) => (
+          <div key={recipe.name} className="overflow-hidden rounded-md border border-line bg-[#18191d]">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-2">
+              <span className="text-[12px] font-medium text-[#f3f2ef]">{recipe.name}</span>
+              <button
+                type="button"
+                onClick={() => onCopy(recipe.code, idx)}
+                className="rounded border border-white/20 px-2.5 py-0.5 font-mono text-[11px] text-[#f3f2ef] hover:bg-white/10"
+              >
+                {copiedIdx === idx ? 'Copied' : 'Copy'}
+              </button>
             </div>
-          ))}
-        </div>
+            <pre className="overflow-x-auto p-4 font-mono text-[12px] leading-relaxed text-[#f3f2ef]">{recipe.code}</pre>
+          </div>
+        ))}
       </section>
     </div>
   )
@@ -1157,124 +872,108 @@ function CustomCssDoc({ onCopy, copiedIdx }: { onCopy: (code: string, idx: numbe
 
 function SelfHostingDoc() {
   return (
-    <div className="space-y-12">
-      <section id="docker-compose" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ffe600] border-2 border-black inline-block" />
-          Docker Compose (Recommended)
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          Run Folly on any VPS or local machine with Docker:
-        </p>
-        <div className="border-2 border-black bg-neutral-900 text-neutral-100 p-4 font-mono text-xs overflow-x-auto shadow-[3px_3px_0px_#000]">
+    <div className="space-y-10">
+      <section id="docker-compose" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Docker Compose</h2>
+        <div className={CODE_BLOCK_CLS}>
           <pre>{`git clone https://github.com/dionjoshualobo/folly.so.git
 cd folly.so
 docker compose up -d --build`}</pre>
         </div>
-        <p className="text-xs font-bold text-neutral-600">
-          Everything is served on <code>http://localhost:3001</code>. PostgreSQL runs on port 5440.
-        </p>
+        <p className={P_CLS}>Serves the app and API on <code className={INLINE_CODE_CLS}>http://localhost:3001</code> and Postgres on port <code className={INLINE_CODE_CLS}>5440</code>.</p>
       </section>
 
-      <section id="local-node-setup" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#5ce1e6] border-2 border-black inline-block" />
-          Local Node.js + Postgres Setup
-        </h2>
-        <div className="border-2 border-black bg-neutral-900 text-neutral-100 p-4 font-mono text-xs overflow-x-auto shadow-[3px_3px_0px_#000]">
+      <section id="local-node-setup" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Local Node.js</h2>
+        <div className={CODE_BLOCK_CLS}>
           <pre>{`npm install
 cp .env.example .env
-npm run dev   # Starts Postgres on :5440, API on :3001, Vite dev on :5173`}</pre>
+npm run dev   # Postgres :5440, API :3001, Vite :5173`}</pre>
         </div>
       </section>
 
-      <section id="env-variables" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#00ef84] border-2 border-black inline-block" />
-          Environment Configuration
-        </h2>
-        <div className="overflow-x-auto border-2 border-black shadow-[3px_3px_0px_#000]">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="bg-black text-white uppercase border-b-2 border-black">
+      <section id="env-variables" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Environment variables</h2>
+        <div className={TABLE_WRAP_CLS}>
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-line bg-canvas text-[12px] font-medium text-ink-muted">
               <tr>
                 <th className="p-3">Variable</th>
                 <th className="p-3">Default</th>
                 <th className="p-3">Description</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y-2 divide-black font-bold">
+            <tbody className="divide-y divide-line">
               <tr>
-                <td className="p-3 bg-neutral-50">DATABASE_URL</td>
-                <td className="p-3 text-neutral-600">postgres://folly:folly@localhost:5440/folly</td>
-                <td className="p-3">PostgreSQL connection string</td>
+                <td className="p-3 font-mono text-[12px] text-ink">DATABASE_URL</td>
+                <td className="p-3 font-mono text-[12px] text-ink-muted">postgres://folly:folly@localhost:5440/folly</td>
+                <td className="p-3 text-ink-muted">PostgreSQL connection string</td>
               </tr>
               <tr>
-                <td className="p-3 bg-neutral-50">PORT</td>
-                <td className="p-3 text-neutral-600">3001</td>
-                <td className="p-3">Express API & static file port</td>
+                <td className="p-3 font-mono text-[12px] text-ink">PORT</td>
+                <td className="p-3 font-mono text-[12px] text-ink-muted">3001</td>
+                <td className="p-3 text-ink-muted">Express API & static port</td>
               </tr>
               <tr>
-                <td className="p-3 bg-neutral-50">SEED_DEMO</td>
-                <td className="p-3 text-neutral-600">true</td>
-                <td className="p-3">Auto-seed sample forms if empty</td>
+                <td className="p-3 font-mono text-[12px] text-ink">SEED_DEMO</td>
+                <td className="p-3 font-mono text-[12px] text-ink-muted">true</td>
+                <td className="p-3 text-ink-muted">Seed sample forms when empty</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section id="reverse-proxy" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ff90e8] border-2 border-black inline-block" />
-          Reverse Proxy (Nginx / Cloudflare)
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          Point your domain's reverse proxy (e.g. Nginx or Cloudflare Tunnel) to port <code>3001</code> with standard WebSocket and HTTP proxy headers.
-        </p>
+      <section id="reverse-proxy" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Reverse proxy</h2>
+        <p className={P_CLS}>Forward HTTPS traffic from Nginx, Caddy, or Cloudflare Tunnel to port <code className={INLINE_CODE_CLS}>3001</code>.</p>
       </section>
     </div>
   )
 }
 
 function ApiReferenceDoc() {
+  const endpoints = [
+    { method: 'GET', path: '/api/health', desc: 'Database connectivity check.' },
+    { method: 'GET', path: '/api/forms', desc: 'List all forms with submission counts.' },
+    { method: 'POST', path: '/api/forms', desc: 'Create or upsert a form JSONB document.' },
+    { method: 'GET', path: '/api/forms/:id', desc: 'Fetch a form by ID or custom slug.' },
+    { method: 'PATCH', path: '/api/forms/:id', desc: 'Replace/update a matching form document.' },
+    { method: 'DELETE', path: '/api/forms/:id', desc: 'Delete a form and cascade its submissions.' },
+  ]
+  const subEndpoints = [
+    { method: 'GET', path: '/api/forms/:id/submissions', desc: 'List submissions ordered by submittedAt descending.' },
+    { method: 'POST', path: '/api/forms/:id/submissions', desc: 'Record a submission (idempotent on client-generated submission.id).' },
+    { method: 'DELETE', path: '/api/submissions/:id', desc: 'Delete a single submission by ID.' },
+    { method: 'POST', path: '/api/test-webhook', desc: 'Send a test JSON payload to a configured webhook URL.' },
+  ]
+
   return (
-    <div className="space-y-12">
-      <section id="api-overview" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ffe600] border-2 border-black inline-block" />
-          API Design & Philosophy
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          Folly provides a minimalist JSON REST API under <code className="font-mono bg-neutral-100 px-1 border border-black">/api</code>. All mutations operate atomically on full JSONB documents.
+    <div className="space-y-10">
+      <section id="api-overview" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Overview</h2>
+        <p className={P_CLS}>
+          All endpoints live under <code className={INLINE_CODE_CLS}>/api</code> in <code className={INLINE_CODE_CLS}>server/index.mjs</code> and operate directly on JSONB documents.
         </p>
       </section>
 
-      <section id="forms-endpoints" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#5ce1e6] border-2 border-black inline-block" />
-          Forms Endpoints
-        </h2>
-        <div className="space-y-3 font-mono text-xs">
-          <div className="border-2 border-black p-3 bg-white shadow-[2px_2px_0px_#000]">
-            <span className="bg-[#00ef84] text-black px-2 py-0.5 border border-black font-black mr-2">GET</span>
-            <span className="font-bold">/api/forms</span>
-            <div className="text-[11px] text-neutral-600 mt-1">Returns all created forms metadata and blocks.</div>
-          </div>
-          <div className="border-2 border-black p-3 bg-white shadow-[2px_2px_0px_#000]">
-            <span className="bg-[#ffe600] text-black px-2 py-0.5 border border-black font-black mr-2">POST</span>
-            <span className="font-bold">/api/forms</span>
-            <div className="text-[11px] text-neutral-600 mt-1">Create or duplicate a new form JSON document.</div>
-          </div>
-          <div className="border-2 border-black p-3 bg-white shadow-[2px_2px_0px_#000]">
-            <span className="bg-[#5ce1e6] text-black px-2 py-0.5 border border-black font-black mr-2">PUT</span>
-            <span className="font-bold">/api/forms/:id</span>
-            <div className="text-[11px] text-neutral-600 mt-1">Update form blocks, themes, or settings document.</div>
-          </div>
+      <section id="forms-endpoints" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Forms endpoints</h2>
+        <div className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface">
+          {endpoints.map((ep) => (
+            <div key={`${ep.method}-${ep.path}`} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+              <code className="w-16 shrink-0 rounded bg-subtle px-2 py-0.5 text-center font-mono text-[11px] font-semibold text-ink">
+                {ep.method}
+              </code>
+              <code className="shrink-0 font-mono text-[12px] font-medium text-ink">{ep.path}</code>
+              <span className="text-[13px] text-ink-muted">{ep.desc}</span>
+            </div>
+          ))}
         </div>
 
-        <div id="form-json-schema" className="mt-4 space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Form Block JSON Schema</h3>
-          <div className="border-2 border-black bg-neutral-900 text-neutral-100 p-4 font-mono text-xs overflow-x-auto">
+        <div id="form-json-schema" className="mt-6 space-y-2 scroll-mt-24">
+          <h3 className={H3_CLS}>Block schema</h3>
+          <div className={CODE_BLOCK_CLS}>
             <pre>{`{
   "id": "block_8f3a1",
   "type": "multipleChoice",
@@ -1282,47 +981,43 @@ function ApiReferenceDoc() {
   "required": true,
   "options": [
     { "id": "opt_1", "label": "Docker Compose" },
-    { "id": "opt_2", "label": "Cloudflare Pages" }
+    { "id": "opt_2", "label": "Node.js + Postgres" }
   ],
-  "conditional": {
-    "action": "show",
-    "fieldId": "block_prev",
-    "operator": "equals",
-    "value": "Yes"
-  }
+  "showIf": [
+    { "fieldId": "block_prev", "op": "equals", "value": "Yes" }
+  ]
 }`}</pre>
           </div>
         </div>
       </section>
 
-      <section id="submissions-endpoints" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#00ef84] border-2 border-black inline-block" />
-          Submissions Endpoints
-        </h2>
-        <div className="space-y-3 font-mono text-xs">
-          <div className="border-2 border-black p-3 bg-white shadow-[2px_2px_0px_#000]">
-            <span className="bg-[#00ef84] text-black px-2 py-0.5 border border-black font-black mr-2">GET</span>
-            <span className="font-bold">/api/submissions/:formId</span>
-            <div className="text-[11px] text-neutral-600 mt-1">Retrieve all submission responses for a form.</div>
-          </div>
-          <div className="border-2 border-black p-3 bg-white shadow-[2px_2px_0px_#000]">
-            <span className="bg-[#ffe600] text-black px-2 py-0.5 border border-black font-black mr-2">POST</span>
-            <span className="font-bold">/api/submissions/:formId</span>
-            <div className="text-[11px] text-neutral-600 mt-1">Record a new respondent answer payload.</div>
-          </div>
+      <section id="submissions-endpoints" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Submissions API</h2>
+        <div className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface">
+          {subEndpoints.map((ep) => (
+            <div key={`${ep.method}-${ep.path}`} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+              <code className="w-16 shrink-0 rounded bg-subtle px-2 py-0.5 text-center font-mono text-[11px] font-semibold text-ink">
+                {ep.method}
+              </code>
+              <code className="shrink-0 font-mono text-[12px] font-medium text-ink">{ep.path}</code>
+              <span className="text-[13px] text-ink-muted">{ep.desc}</span>
+            </div>
+          ))}
         </div>
 
-        <div id="submission-payload" className="mt-4 space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Submission Payload Format</h3>
-          <div className="border-2 border-black bg-neutral-900 text-neutral-100 p-4 font-mono text-xs overflow-x-auto">
+        <div id="submission-payload" className="mt-6 space-y-2 scroll-mt-24">
+          <h3 className={H3_CLS}>Payload format</h3>
+          <div className={CODE_BLOCK_CLS}>
             <pre>{`{
-  "answers": {
-    "block_name": "Sarah Connor",
-    "block_choice": "Docker Compose",
-    "block_score": 100
-  },
-  "submittedAt": 1773412995000
+  "submission": {
+    "id": "sub_1a2b3c",
+    "formId": "demo-feedback",
+    "submittedAt": 1773412995000,
+    "answers": {
+      "block_name": "Priya Sharma",
+      "block_choice": "Docker Compose"
+    }
+  }
 }`}</pre>
           </div>
         </div>
@@ -1332,61 +1027,52 @@ function ApiReferenceDoc() {
 }
 
 function McpAgentsDoc() {
+  const tools = [
+    { name: 'list_forms', desc: 'List forms with IDs, slugs, and response counts.' },
+    { name: 'get_form', desc: 'Inspect a form document and its blocks by ID or slug.' },
+    { name: 'create_form', desc: 'Initialize a new form with title, description, and optional slug.' },
+    { name: 'add_blocks', desc: 'Append one or more typed question or layout blocks.' },
+    { name: 'generate_form', desc: 'Create a complete form with blocks and theme in one call.' },
+    { name: 'update_form_settings', desc: 'Update theme, thank-you settings, limits, or custom CSS.' },
+    { name: 'list_submissions', desc: 'Retrieve recorded answers for a form.' },
+    { name: 'delete_form', desc: 'Remove a form and its submissions permanently.' },
+  ]
+
   return (
-    <div className="space-y-12">
-      <section id="mcp-overview" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ffe600] border-2 border-black inline-block" />
-          What is the Folly MCP Server?
-        </h2>
-        <p className="font-medium text-neutral-800 leading-relaxed text-sm">
-          The <strong>Model Context Protocol (MCP)</strong> is the open standard connecting AI coding assistants (like Claude, Cursor, and Gemini) to external tools and data sources. The Folly MCP Server enables AI agents to converse with users and directly build, configure, and inspect forms on their behalf.
+    <div className="space-y-10">
+      <section id="mcp-overview" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Overview</h2>
+        <p className={P_CLS}>
+          Folly ships a stdio Model Context Protocol server at <code className={INLINE_CODE_CLS}>mcp/index.mjs</code> so assistants like Claude Desktop, Cursor, and Gemini CLI can create, update, and inspect forms directly against the API or Postgres fallback.
         </p>
       </section>
 
-      <section id="agent-primitives" className="space-y-6 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#5ce1e6] border-2 border-black inline-block" />
-          Agent Tool Primitives
-        </h2>
-
-        <div className="grid sm:grid-cols-2 gap-3 font-mono text-xs">
-          <div className="border-2 border-black bg-white p-3 shadow-[2px_2px_0px_#000]">
-            <div className="font-black text-black">create_form(title, description?)</div>
-            <div className="text-[11px] text-neutral-600 mt-1">Initializes a new blank form canvas.</div>
-          </div>
-          <div className="border-2 border-black bg-white p-3 shadow-[2px_2px_0px_#000]">
-            <div className="font-black text-black">add_block(formId, blockType, config)</div>
-            <div className="text-[11px] text-neutral-600 mt-1">Appends any question, choice, or layout block.</div>
-          </div>
-          <div className="border-2 border-black bg-white p-3 shadow-[2px_2px_0px_#000]">
-            <div className="font-black text-black">set_logic(formId, blockId, rule)</div>
-            <div className="text-[11px] text-neutral-600 mt-1">Attaches conditional show/hide or jump rules.</div>
-          </div>
-          <div className="border-2 border-black bg-white p-3 shadow-[2px_2px_0px_#000]">
-            <div className="font-black text-black">export_submissions(formId, format)</div>
-            <div className="text-[11px] text-neutral-600 mt-1">Exports answers as JSON or CSV stream.</div>
-          </div>
+      <section id="agent-primitives" className="space-y-4 scroll-mt-24">
+        <h2 className={H2_CLS}>Available tools</h2>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {tools.map((tool) => (
+            <div key={tool.name} className="rounded-md border border-line bg-surface p-3.5">
+              <code className="font-mono text-[12px] font-semibold text-ink">{tool.name}</code>
+              <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">{tool.desc}</p>
+            </div>
+          ))}
         </div>
 
-        <div id="conversational-flow" className="space-y-2 scroll-mt-24">
-          <h3 className="text-lg font-black uppercase">Conversational Form Creation Flow</h3>
-          <div className="border-2 border-black bg-white p-4 shadow-[3px_3px_0px_#000] text-xs font-mono space-y-2">
-            <div><strong>User:</strong> "Hey Claude, build me a 3-step customer onboarding survey with NPS and custom yellow CSS."</div>
-            <div className="text-neutral-500">→ Agent invokes <code>create_form()</code>, calls <code>add_block()</code> for inputs & NPS, then sets theme styles.</div>
-            <div className="text-emerald-600 font-bold">✔ Agent returns ready-to-share link: /f/customer-onboarding</div>
+        <div id="conversational-flow" className="mt-4 space-y-2 scroll-mt-24">
+          <h3 className={H3_CLS}>Example workflow</h3>
+          <div className="space-y-2 rounded-md border border-line bg-surface p-4 text-[13px]">
+            <p className="text-ink">“Build a 3-question customer onboarding survey with an NPS scale and warm serif theme.”</p>
+            <p className="font-mono text-[12px] text-ink-muted">
+              → Calls <code>generate_form</code> and returns <code>/#/r/customer-onboarding</code>
+            </p>
           </div>
         </div>
       </section>
 
-      <section id="connecting-clients" className="space-y-4 scroll-mt-24">
-        <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-          <span className="h-3.5 w-3.5 bg-[#ff90e8] border-2 border-black inline-block" />
-          Connecting AI Clients (Claude / Cursor)
-        </h2>
-        <div className="border-2 border-black bg-neutral-900 text-neutral-100 p-4 font-mono text-xs overflow-x-auto shadow-[3px_3px_0px_#000]">
-          <pre>{`// Add to claude_desktop_config.json or cursor settings
-{
+      <section id="connecting-clients" className="space-y-3 scroll-mt-24">
+        <h2 className={H2_CLS}>Client setup</h2>
+        <div className={CODE_BLOCK_CLS}>
+          <pre>{`{
   "mcpServers": {
     "folly": {
       "command": "node",

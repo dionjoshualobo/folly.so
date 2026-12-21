@@ -1,8 +1,24 @@
 import type { Form } from '../../types'
-import { Icon } from '../../blockCatalog'
 import { getQuestionLabel, questionOptions } from '../../lib/logic'
 
-export function LogicDrawer({ form, onClose, onOpenSettings }: { form: Form; onClose: () => void; onOpenSettings: (blockId: string) => void }) {
+const OP_LABEL: Record<string, string> = {
+  equals: 'is',
+  notEquals: 'is not',
+  contains: 'contains',
+  notContains: 'does not contain',
+  greaterThan: '>',
+  lessThan: '<',
+}
+
+export function LogicDrawer({
+  form,
+  onClose,
+  onOpenSettings,
+}: {
+  form: Form
+  onClose: () => void
+  onOpenSettings: (blockId: string) => void
+}) {
   const questions = questionOptions(form)
   const logicBlocks = form.blocks.filter((b) => b.showIf && b.showIf.length > 0)
   const jumpBlocks = form.blocks.filter((b) => b.jumpRules && b.jumpRules.length > 0)
@@ -10,79 +26,82 @@ export function LogicDrawer({ form, onClose, onOpenSettings }: { form: Form; onC
 
   return (
     <div className="animate-fade fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={onClose} />
-      <div className="animate-pop absolute right-0 top-0 flex h-full w-[340px] flex-col border-l-3 border-black bg-white shadow-[-8px_0px_0px_#000] sm:w-[420px]">
-        {/* Retro Window Header */}
-        <div className="border-b-2 border-black bg-[#ffe600] px-4 py-3 flex items-center justify-between font-mono text-xs font-black uppercase text-black">
+      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Logic rules"
+        className="animate-pop absolute right-0 top-0 flex h-full w-full max-w-[400px] flex-col border-l border-line bg-surface shadow-pop"
+      >
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-red-400 border border-black" />
-            <span className="h-3 w-3 rounded-full bg-yellow-400 border border-black" />
-            <span className="h-3 w-3 rounded-full bg-green-400 border border-black" />
-            <span className="ml-1 font-black">LOGIC_GRAPH.EXE</span>
+            <h2 className="text-sm font-semibold text-ink">Logic rules</h2>
             {totalRules > 0 && (
-              <span className="bg-black text-white px-2 py-0.5 text-[10px] font-bold">
-                {totalRules} {totalRules === 1 ? 'RULE' : 'RULES'}
+              <span className="rounded border border-line bg-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink-muted">
+                {totalRules}
               </span>
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="border-2 border-black bg-black text-white px-2 py-0.5 text-xs font-black hover:bg-red-500"
+            aria-label="Close logic drawer"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-subtle hover:text-ink"
           >
-            [ X ]
+            ×
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
+
+        <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
           {totalRules === 0 ? (
-            <div className="text-center text-ink/40 text-[13px] mt-10">
-              No logic rules have been set yet. <br /> Open a block's settings to add conditional visibility or page jumps.
+            <div className="rounded-md border border-dashed border-line-strong bg-canvas px-4 py-10 text-center">
+              <p className="text-sm font-medium text-ink">No logic rules yet</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                Open any block’s settings gear to add show/hide conditions or page jumps.
+              </p>
             </div>
           ) : (
             <>
-              {/* Show/Hide Rules */}
               {logicBlocks.length > 0 && (
                 <div>
-                  <div className="mb-2.5 text-[12px] font-bold uppercase tracking-wider text-ink/40">
-                    Show / Hide Conditions ({logicBlocks.length})
-                  </div>
-                  <div className="space-y-3">
+                  <h3 className="mb-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-ink-subtle">
+                    Visibility ({logicBlocks.length})
+                  </h3>
+                  <div className="space-y-2.5">
                     {logicBlocks.map((block) => (
-                      <div key={block.id} className="rounded-xl border border-ink/15 bg-white shadow-sm p-3">
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="text-[13px] font-bold text-ink truncate pr-2">
+                      <div key={block.id} className="rounded-md border border-line bg-canvas p-3.5">
+                        <div className="mb-2 flex items-start justify-between gap-2">
+                          <div className="min-w-0 text-[13px] font-medium text-ink">
                             {getQuestionLabel(block)}
                           </div>
                           <button
+                            type="button"
                             onClick={() => {
                               onClose()
                               onOpenSettings(block.id)
                             }}
-                            className="shrink-0 rounded bg-ink/[0.05] px-2 py-1 text-[11px] font-semibold text-ink/60 hover:bg-ink/10"
+                            className="shrink-0 rounded border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
                           >
                             Edit
                           </button>
                         </div>
-                        <div className="text-[11px] text-ink/50 mb-1">Shown when:</div>
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           {block.showIf?.map((cond, i) => {
                             const target = questions.find((q) => q.id === cond.fieldId)
-                            const opLabel = {
-                              equals: 'is',
-                              notEquals: 'is not',
-                              contains: 'contains',
-                              notContains: 'does not contain',
-                              greaterThan: '>',
-                              lessThan: '<',
-                            }[cond.op]
+                            const missingTarget = !cond.fieldId || !target
                             return (
-                              <div key={i} className="flex items-center gap-1.5 text-[12px] bg-ink/[0.02] rounded px-2 py-1.5 border border-ink/5 overflow-hidden">
-                                <span className="font-semibold text-ink/70 truncate shrink-0 max-w-[120px]" title={target?.label}>
-                                  {target?.label ?? 'Unknown'}
+                              <div
+                                key={i}
+                                className="flex flex-wrap items-center gap-1.5 rounded border border-line bg-surface px-2.5 py-1.5 text-[12px]"
+                              >
+                                <span className="text-ink-subtle">Show if</span>
+                                <span className={missingTarget ? 'italic text-danger' : 'font-medium text-ink'}>
+                                  {missingTarget ? 'Unset question' : target.label}
                                 </span>
-                                <span className="text-ink/40 shrink-0">{opLabel}</span>
-                                <span className="font-mono text-[11px] font-semibold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded truncate min-w-0">
-                                  {cond.value}
-                                </span>
+                                <span className="text-ink-muted">{OP_LABEL[cond.op] ?? cond.op}</span>
+                                <code className="rounded bg-mark-wash px-1.5 py-0.5 font-mono text-[11px] text-[#171614]">
+                                  {cond.value || '""'}
+                                </code>
                               </div>
                             )
                           })}
@@ -93,25 +112,25 @@ export function LogicDrawer({ form, onClose, onOpenSettings }: { form: Form; onC
                 </div>
               )}
 
-              {/* Page Jump Rules */}
               {jumpBlocks.length > 0 && (
                 <div>
-                  <div className="mb-2.5 text-[12px] font-bold uppercase tracking-wider text-ink/40">
-                    Page Jump Branching ({jumpBlocks.length})
-                  </div>
-                  <div className="space-y-3">
+                  <h3 className="mb-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-ink-subtle">
+                    Page jumps ({jumpBlocks.length})
+                  </h3>
+                  <div className="space-y-2.5">
                     {jumpBlocks.map((block) => (
-                      <div key={block.id} className="rounded-xl border border-ink/15 bg-white shadow-sm p-3">
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="text-[13px] font-bold text-ink truncate pr-2">
-                            {block.type === 'pageBreak' ? 'Page Break' : getQuestionLabel(block)}
+                      <div key={block.id} className="rounded-md border border-line bg-canvas p-3.5">
+                        <div className="mb-2 flex items-start justify-between gap-2">
+                          <div className="min-w-0 text-[13px] font-medium text-ink">
+                            {block.type === 'pageBreak' ? 'Page break' : getQuestionLabel(block)}
                           </div>
                           <button
+                            type="button"
                             onClick={() => {
                               onClose()
                               onOpenSettings(block.id)
                             }}
-                            className="shrink-0 rounded bg-ink/[0.05] px-2 py-1 text-[11px] font-semibold text-ink/60 hover:bg-ink/10"
+                            className="shrink-0 rounded border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
                           >
                             Edit
                           </button>
@@ -119,30 +138,21 @@ export function LogicDrawer({ form, onClose, onOpenSettings }: { form: Form; onC
                         <div className="space-y-1.5">
                           {block.jumpRules?.map((rule, i) => {
                             const target = questions.find((q) => q.id === rule.fieldId)
-                            const opLabel = {
-                              equals: 'is',
-                              notEquals: 'is not',
-                              contains: 'contains',
-                              notContains: 'does not contain',
-                              greaterThan: '>',
-                              lessThan: '<',
-                            }[rule.op]
                             const destLabel = rule.targetPage === 'submit' ? 'Submit form' : `Page ${Number(rule.targetPage) + 1}`
                             return (
-                              <div key={i} className="flex flex-col gap-1 text-[12px] bg-ink/[0.02] rounded p-2 border border-ink/5">
-                                <div className="flex items-center gap-1.5 overflow-hidden">
-                                  <span className="text-ink/40 text-[10px] uppercase font-bold">If</span>
-                                  <span className="font-semibold text-ink/70 truncate shrink-0 max-w-[120px]" title={target?.label}>
-                                    {target?.label ?? 'Unknown'}
+                              <div key={i} className="space-y-1 rounded border border-line bg-surface px-2.5 py-2 text-[12px]">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-ink-subtle">If</span>
+                                  <span className={!target ? 'italic text-danger' : 'font-medium text-ink'}>
+                                    {target?.label ?? 'Unset question'}
                                   </span>
-                                  <span className="text-ink/40 shrink-0">{opLabel}</span>
-                                  <span className="font-mono text-[11px] font-semibold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded truncate min-w-0">
-                                    {rule.value}
-                                  </span>
+                                  <span className="text-ink-muted">{OP_LABEL[rule.op] ?? rule.op}</span>
+                                  <code className="rounded bg-mark-wash px-1.5 py-0.5 font-mono text-[11px] text-[#171614]">
+                                    {rule.value || '""'}
+                                  </code>
                                 </div>
-                                <div className="flex items-center gap-1 text-[11px] text-ink/60 pt-0.5">
-                                  <span className="text-ink/40 text-[10px] uppercase font-bold">Then Jump to:</span>
-                                  <span className="font-bold text-brand-600">{destLabel}</span>
+                                <div className="text-[11px] text-ink-muted">
+                                  Jump to <span className="font-medium text-ink">{destLabel}</span>
                                 </div>
                               </div>
                             )

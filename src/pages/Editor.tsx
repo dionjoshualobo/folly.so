@@ -11,7 +11,8 @@ import { ShareDrawer, ThemeDrawer } from '../components/editor/Drawers'
 import { LogicDrawer } from '../components/editor/LogicDrawer'
 import { rowLayout, resolveRow, canJoinColumn } from '../lib/layout'
 import { embedInfo } from '../lib/embed'
-import { themeFont } from '../components/ui'
+import { LogoMark, themeFont } from '../components/ui'
+import { EDITOR_ACTION_EVENT, openCommandPalette, openShortcutsModal, type EditorActionType } from '../components/KeyboardNav'
 import { markdownToHtml, htmlToMarkdown } from '../components/richtext'
 
 type Anchor = 'end' | 'start'
@@ -92,6 +93,9 @@ export default function Editor() {
     title: string
   } | null>(null)
   const editorCanvasRef = useRef<HTMLElement>(null)
+  const coverBtnRef = useRef<HTMLButtonElement>(null)
+  const logoBtnRef = useRef<HTMLButtonElement>(null)
+  const titleAutoFocusedRef = useRef<string | null>(null)
 
   const historyRef = useRef<Block[][]>([])
   const redoRef = useRef<Block[][]>([])
@@ -112,6 +116,133 @@ export default function Editor() {
     }
     lastBlocksRef.current = form.blocks
   }, [form?.blocks])
+
+  // Auto-focus form heading when opening a form in the editor
+  useEffect(() => {
+    if (!form) return
+    if (titleAutoFocusedRef.current === form.id) return
+    titleAutoFocusedRef.current = form.id
+    requestAnimationFrame(() => {
+      setFocusTitleTick((t) => t + 1)
+    })
+  }, [form?.id])
+
+  // Focus Add cover / Add logo header controls via ↑ from Title
+  const focusHeaderMedia = useCallback((preferred: 'cover' | 'logo' = 'cover') => {
+    const first = preferred === 'logo' ? logoBtnRef.current : coverBtnRef.current
+    const fallback = preferred === 'logo' ? coverBtnRef.current : logoBtnRef.current
+    ;(first || fallback)?.focus()
+  }, [])
+
+  // Handle Alt+… editor shortcuts & Command Palette dispatched actions
+  useEffect(() => {
+    if (!form) return
+    const runAction = (action: EditorActionType) => {
+      switch (action) {
+        case 'logic':
+          setThemeOpen(false)
+          setShareOpen(false)
+          setLogicOpen((v) => !v)
+          break
+        case 'design':
+          setLogicOpen(false)
+          setShareOpen(false)
+          setThemeOpen((v) => !v)
+          break
+        case 'share':
+          setLogicOpen(false)
+          setThemeOpen(false)
+          setShareOpen((v) => !v)
+          break
+        case 'responses':
+          navigate(`/forms/${form.id}/submissions`)
+          break
+        case 'preview':
+          window.open(`${window.location.origin}${window.location.pathname}#/r/${form.settings.slug || form.id}`, '_blank', 'noopener,noreferrer')
+          break
+        case 'guide':
+          navigate('/docs/how-to-use')
+          break
+        case 'back':
+          navigate('/forms')
+          break
+        case 'cover':
+          setImageModal({ field: 'coverImageUrl', title: 'Cover image' })
+          break
+        case 'logo':
+          setImageModal({ field: 'logoUrl', title: 'Logo image' })
+          break
+        case 'title':
+          setFocusTitleTick((t) => t + 1)
+          break
+        case 'block-settings': {
+          const targetId = activeId || form.blocks[0]?.id
+          if (targetId) setSettingsFor((prev) => (prev === targetId ? null : targetId))
+          break
+        }
+        case 'new-block':
+          insertNewBlock(form.blocks.length, 'shortText')
+          break
+      }
+    }
+
+    const onActionEvent = (e: Event) => {
+      runAction((e as CustomEvent<EditorActionType>).detail)
+    }
+
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (imageModal) {
+          e.preventDefault()
+          setImageModal(null)
+          return
+        }
+        if (logicOpen) {
+          e.preventDefault()
+          setLogicOpen(false)
+          return
+        }
+        if (themeOpen) {
+          e.preventDefault()
+          setThemeOpen(false)
+          return
+        }
+        if (shareOpen) {
+          e.preventDefault()
+          setShareOpen(false)
+          return
+        }
+      }
+
+      // Alt+<key> shortcuts work even while typing inside contentEditable
+      if (e.altKey && !e.metaKey && !e.ctrlKey) {
+        const k = e.key.toLowerCase()
+        const map: Record<string, EditorActionType> = {
+          l: 'logic',
+          d: 'design',
+          s: 'share',
+          r: 'responses',
+          p: 'preview',
+          o: 'block-settings',
+          t: 'title',
+          b: 'back',
+          g: 'guide',
+        }
+        if (map[k]) {
+          e.preventDefault()
+          runAction(map[k])
+        }
+      }
+    }
+
+    window.addEventListener(EDITOR_ACTION_EVENT, onActionEvent)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener(EDITOR_ACTION_EVENT, onActionEvent)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form?.id, form?.settings.slug, form?.blocks, activeId, imageModal, logicOpen, themeOpen, shareOpen, navigate])
 
   useEffect(() => {
     const handleUndoRedo = (e: globalThis.KeyboardEvent) => {
@@ -140,11 +271,13 @@ export default function Editor() {
     return () => window.removeEventListener('keydown', handleUndoRedo)
   }, [form, updateForm])
 
+  const fetchedIdRef = useRef<string | null>(null)
   useEffect(() => {
     if (!ready && formId === 'new') {
       const f = createForm()
       navigate(`/editor/${f.id}`, { replace: true })
-    } else if (formId && formId !== 'new' && !form) {
+    } else if (formId && formId !== 'new' && !form && fetchedIdRef.current !== formId) {
+      fetchedIdRef.current = formId
       useForms.getState().ensureForm(formId)
     }
     setReady(true)
@@ -310,12 +443,19 @@ export default function Editor() {
 
   const onQuestionInput = (blockId: string, text: string, el: HTMLElement) => {
     updateBlock(form?.id ?? '', blockId, { text: normalizeText(text) })
-    const lastSlash = text.lastIndexOf('/')
-    if (lastSlash === -1) {
+    const match = text.match(/(^|\s)\/([^\s]*)$/)
+    if (!match) {
       if (slash && slash.blockId === blockId) setSlash(null)
       return
     }
-    setSlash({ blockId, query: text.slice(lastSlash + 1), textBefore: text.slice(0, lastSlash).trimEnd(), rect: el.getBoundingClientRect() })
+    const query = match[2] ?? ''
+    const cutAt = text.length - query.length - 1
+    setSlash({
+      blockId,
+      query,
+      textBefore: text.slice(0, cutAt).trimEnd(),
+      rect: el.getBoundingClientRect(),
+    })
   }
 
   const moveFromDrag = (targetIndex: number) => {
@@ -407,15 +547,22 @@ export default function Editor() {
   }, [form?.settings.theme.customFontBase64, form?.settings.theme.font])
 
   if (!storeReady) {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-ink/40">Loading…</div>
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-ink-muted">
+        Loading…
+      </div>
+    )
   }
 
   if (!form) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#fafafb] px-6 text-center">
-        <h1 className="text-2xl font-bold text-ink">This form is unavailable</h1>
-        <p className="max-w-sm text-[15px] text-ink/50">It may have been deleted, or the link is missing a few characters.</p>
-        <Link to="/forms" className="text-sm font-semibold text-brand-600 hover:underline">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas px-6 text-center text-ink">
+        <LogoMark className="h-9 w-9 text-sm" />
+        <h1 className="text-2xl font-semibold tracking-tight">This form is unavailable</h1>
+        <p className="max-w-sm text-[15px] text-ink-muted">
+          It may have been deleted, or the link is missing a few characters.
+        </p>
+        <Link to="/forms" className="text-sm font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
           ← Back to forms
         </Link>
       </div>
@@ -425,10 +572,14 @@ export default function Editor() {
   const responseCount = submissions.filter((s) => s.formId === form.id).length
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#fafafb]">
+    <div className="flex min-h-screen flex-col bg-canvas">
       <TopBar
         form={form}
         responseCount={responseCount}
+        onRename={(title) => {
+          updateSettings(form.id, { title })
+          updateForm(form.id, { name: title })
+        }}
         onOpenLogic={() => setLogicOpen(true)}
         onOpenTheme={() => setThemeOpen(true)}
         onOpenShare={() => setShareOpen(true)}
@@ -437,55 +588,57 @@ export default function Editor() {
       <main
         ref={editorCanvasRef}
         className={`editor-canvas flex-1 overflow-y-auto ${form.settings.theme.darkMode ? 'dark' : ''}`}
-        style={{ background: form.settings.theme.background, fontFamily: themeFont(form.settings.theme.font), color: form.settings.theme.darkMode ? '#f5f5f5' : '#0b0f19' }}
+        style={{
+          background: form.settings.theme.background || (form.settings.theme.darkMode ? '#111214' : '#faf9f5'),
+          fontFamily: themeFont(form.settings.theme.font),
+        }}
       >
         <SelectionToolbar containerRef={editorCanvasRef} />
         {form.settings.coverImageUrl ? (
-          <div className="group w-full h-[180px] sm:h-[220px] overflow-hidden relative border-b-2 border-black bg-neutral-100">
-            <img src={form.settings.coverImageUrl} alt="Cover" className="w-full h-full object-cover" />
-            <div className="absolute top-4 right-4 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button 
+          <div className="group relative h-[180px] w-full overflow-hidden border-b border-line bg-subtle sm:h-[220px]">
+            <img src={form.settings.coverImageUrl} alt="Cover" className="h-full w-full object-cover" />
+            <div className="absolute right-4 top-4 flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+              <button
                 type="button"
-                onClick={() => setImageModal({ field: 'coverImageUrl', title: 'Cover Image' })}
-                className="border-2 border-black bg-white text-black px-3 py-1 text-xs font-black uppercase shadow-[2px_2px_0px_#000] hover:bg-[#ffe600] active:translate-x-0.5 active:translate-y-0.5 transition-all"
+                onClick={() => setImageModal({ field: 'coverImageUrl', title: 'Cover image' })}
+                className="rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-pop hover:bg-subtle"
               >
-                Change Cover 🖼
+                Change cover
               </button>
               <button
                 type="button"
                 onClick={() => updateSettings(form.id, { coverImageUrl: undefined })}
-                className="border-2 border-black bg-white text-black px-2.5 py-1 text-xs font-black uppercase shadow-[2px_2px_0px_#000] hover:bg-[#ff5a27] hover:text-white active:translate-x-0.5 active:translate-y-0.5 transition-all"
+                className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-xs text-ink-muted shadow-pop hover:text-danger"
+                aria-label="Remove cover"
                 title="Remove cover"
               >
-                ✕
+                ×
               </button>
             </div>
           </div>
         ) : (
-          <div className="w-full h-0 sm:h-8" />
+          <div className="h-2 w-full sm:h-6" />
         )}
-        <div className="mx-auto w-full max-w-2xl px-6 py-10 my-6 border-2 sm:border-3 border-black bg-white shadow-[8px_8px_0px_#000] relative">
+        <div className="relative mx-auto my-4 w-full max-w-[700px] rounded-[10px] border border-line bg-surface px-5 py-8 text-ink sm:my-6 sm:px-10 sm:py-10">
           {form.settings.logoUrl && (
             <div
-              className={`group w-20 h-20 sm:w-24 sm:h-24 border-2 border-black shadow-[4px_4px_0px_#000] overflow-hidden relative ${
-                form.settings.coverImageUrl ? '-mt-16 sm:-mt-18 mb-6 z-10 bg-white' : 'mb-6'
+              className={`group relative h-16 w-16 overflow-hidden rounded-md border border-line bg-surface sm:h-20 sm:w-20 ${
+                form.settings.coverImageUrl ? '-mt-14 mb-6 z-10' : 'mb-6'
               }`}
             >
-              <img src={form.settings.logoUrl} alt="Logo" className="w-full h-full object-cover" />
-              <div 
-                className="absolute inset-0 bg-black/60 transition group-hover:opacity-100 opacity-0 flex flex-col items-center justify-center gap-1.5 p-1"
-              >
+              <img src={form.settings.logoUrl} alt="Logo" className="h-full w-full object-cover" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/55 p-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                 <button
                   type="button"
-                  onClick={() => setImageModal({ field: 'logoUrl', title: 'Logo Image' })}
-                  className="border border-black bg-[#ffe600] text-black px-2 py-0.5 text-[10px] font-black uppercase shadow-[1px_1px_0px_#000] hover:bg-yellow-300"
+                  onClick={() => setImageModal({ field: 'logoUrl', title: 'Logo image' })}
+                  className="rounded bg-white px-2 py-0.5 text-[10px] font-medium text-[#171614]"
                 >
                   Change
                 </button>
                 <button
                   type="button"
                   onClick={() => updateSettings(form.id, { logoUrl: undefined })}
-                  className="border border-black bg-[#ff5a27] text-white px-2 py-0.5 text-[10px] font-black uppercase shadow-[1px_1px_0px_#000] hover:bg-red-600"
+                  className="rounded bg-[#be123c] px-2 py-0.5 text-[10px] font-medium text-white"
                 >
                   Remove
                 </button>
@@ -493,32 +646,51 @@ export default function Editor() {
             </div>
           )}
 
-          <div className={`flex items-center gap-3 text-black transition opacity-0 hover:opacity-100 focus-within:opacity-100 ${
-            (!form.settings.coverImageUrl || !form.settings.logoUrl) ? 'mb-4 opacity-100' : 'h-0 overflow-hidden'
-          }`}>
-            {!form.settings.coverImageUrl && (
-              <button 
-                 type="button"
-                 onClick={() => setImageModal({ field: 'coverImageUrl', title: 'Cover Image' })}
-                 className="flex items-center gap-1.5 font-mono text-xs font-black uppercase border-2 border-black bg-white text-black px-2.5 py-1 shadow-[2px_2px_0px_#000] hover:bg-[#ffe600] active:translate-x-0.5 active:translate-y-0.5 transition-all"
-              >
-                <Icon name="image" /> + Add cover
-              </button>
-            )}
-            {!form.settings.logoUrl && (
-              <button 
-                 type="button"
-                 onClick={() => setImageModal({ field: 'logoUrl', title: 'Logo Image' })}
-                 className="flex items-center gap-1.5 font-mono text-xs font-black uppercase border-2 border-black bg-white text-black px-2.5 py-1 shadow-[2px_2px_0px_#000] hover:bg-[#ff90e8] active:translate-x-0.5 active:translate-y-0.5 transition-all"
-              >
-                <Icon name="image" /> + Add logo
-              </button>
-            )}
+          <div
+            className={`flex items-center gap-2 transition-opacity ${
+              !form.settings.coverImageUrl || !form.settings.logoUrl
+                ? 'mb-4 opacity-100'
+                : 'mb-2 opacity-60 focus-within:opacity-100 hover:opacity-100'
+            }`}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setFocusTitleTick((t) => t + 1)
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault()
+                if (document.activeElement === coverBtnRef.current) logoBtnRef.current?.focus()
+                else coverBtnRef.current?.focus()
+              } else if (e.key === 'ArrowLeft') {
+                e.preventDefault()
+                if (document.activeElement === logoBtnRef.current) coverBtnRef.current?.focus()
+                else logoBtnRef.current?.focus()
+              }
+            }}
+          >
+            <button
+              ref={coverBtnRef}
+              type="button"
+              onClick={() => setImageModal({ field: 'coverImageUrl', title: 'Cover image' })}
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+            >
+              <Icon name="image" className="h-3.5 w-3.5" />
+              {form.settings.coverImageUrl ? 'Change cover' : 'Add cover'}
+            </button>
+            <button
+              ref={logoBtnRef}
+              type="button"
+              onClick={() => setImageModal({ field: 'logoUrl', title: 'Logo image' })}
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+            >
+              <Icon name="image" className="h-3.5 w-3.5" />
+              {form.settings.logoUrl ? 'Change logo' : 'Add logo'}
+            </button>
           </div>
           <TitleEditor
             title={form.settings.title}
             onChange={(t) => updateSettings(form.id, { title: t })}
             onGoToDescription={() => setFocusDescTick((t) => t + 1)}
+            onGoToMedia={() => focusHeaderMedia('cover')}
             focusTick={focusTitleTick}
           />
           <DescriptionEditor
@@ -602,13 +774,37 @@ export default function Editor() {
             })}
 
             <button
+              type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => insertNewBlock(form.blocks.length, 'shortText')}
-              className="mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] text-ink/40 transition hover:bg-ink/[0.04] hover:text-ink/70"
+              className="mt-4 flex min-h-[40px] items-center gap-2 rounded-md px-3 py-2 text-[14px] text-ink-muted transition-colors hover:bg-subtle hover:text-ink"
             >
-              <Icon name="plus" />
-              Add a question or type <span className="rounded bg-ink/[0.06] px-1.5 font-mono text-[12px] font-bold">/</span>
+              <Icon name="plus" className="h-4 w-4" />
+              <span>Add a block or type</span>
+              <kbd className="ui-kbd">/</kbd>
             </button>
+
+            <div className="mt-8 hidden flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4 text-[11px] text-ink-subtle sm:flex">
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="ui-kbd">/</kbd> blocks
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="ui-kbd">Alt+L/D/S</kbd> panels
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="ui-kbd">Alt+O</kbd> block settings
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="ui-kbd">Alt+↑↓</kbd> reorder
+              </span>
+              <button
+                type="button"
+                onClick={openShortcutsModal}
+                className="ml-auto inline-flex items-center gap-1.5 text-ink-muted hover:text-ink"
+              >
+                <kbd className="ui-kbd">?</kbd> all shortcuts
+              </button>
+            </div>
           </div>
         </div>
       </main>
@@ -687,28 +883,23 @@ function ImageUploadModal({
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="w-full max-w-md border-3 border-black bg-white shadow-[10px_10px_0px_#000] overflow-hidden">
-        {/* Retro Header */}
-        <div className="flex items-center justify-between border-b-2 border-black bg-[#ffe600] px-4 py-2.5 font-mono text-xs font-black uppercase text-black">
-          <div className="flex items-center gap-2">
-            <span className="flex h-5 w-5 items-center justify-center border border-black bg-white text-xs font-black shadow-[1px_1px_0px_#000]">
-              ★
-            </span>
-            <span>{title}</span>
-          </div>
+    <div className="animate-fade fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+      <div role="dialog" aria-modal="true" aria-label={title} className="animate-pop w-full max-w-md overflow-hidden rounded-[10px] border border-line bg-surface shadow-pop">
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="text-sm font-semibold text-ink">{title}</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="flex h-5 w-5 items-center justify-center border border-black bg-white text-xs font-bold hover:bg-black hover:text-white transition shadow-[1px_1px_0px_#000]"
+            aria-label="Close dialog"
+            className="flex h-7 w-7 items-center justify-center rounded text-ink-muted hover:bg-subtle hover:text-ink"
           >
-            ✕
+            ×
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
-          {/* File Upload Dropzone */}
+        <div className="space-y-5 p-5">
           <div>
-            <span className="block font-mono text-xs font-black uppercase mb-2">1. Upload File from Device</span>
+            <span className="mb-2 block text-[12px] font-medium text-ink">Upload from device</span>
             <div
               onDragOver={(e) => {
                 e.preventDefault()
@@ -722,17 +913,13 @@ function ImageUploadModal({
                 if (f) onUploadFile(f)
               }}
               onClick={() => fileInputRef.current?.click()}
-              className={`flex cursor-pointer flex-col items-center justify-center border-2 border-dashed p-6 text-center transition ${
-                isDragging
-                  ? 'border-black bg-[#ffe600]/30 shadow-[3px_3px_0px_#000]'
-                  : 'border-black bg-[#fffdfa] hover:bg-[#ffe600]/15 hover:shadow-[3px_3px_0px_#000]'
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-6 text-center transition-colors ${
+                isDragging ? 'border-ink bg-subtle' : 'border-line-strong bg-canvas hover:bg-subtle/60'
               }`}
             >
-              <span className="text-3xl mb-2">📁</span>
-              <span className="text-sm font-black uppercase text-black">Click to browse or drop image</span>
-              <span className="mt-1 font-mono text-[11px] text-neutral-500 font-bold">
-                PNG, JPG, WebP, SVG, GIF (up to 8MB)
-              </span>
+              <Icon name="image" className="mb-2 h-6 w-6 text-ink-muted" />
+              <span className="text-sm font-medium text-ink">Click to browse or drop an image</span>
+              <span className="mt-1 text-[11px] text-ink-subtle">PNG, JPG, WebP, SVG, GIF · up to 8 MB</span>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -746,19 +933,19 @@ function ImageUploadModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 font-mono text-xs font-bold text-neutral-400">
-            <span className="h-px flex-1 bg-black/20" />
-            <span>OR PASTE URL</span>
-            <span className="h-px flex-1 bg-black/20" />
+          <div className="flex items-center gap-3 text-[11px] text-ink-subtle">
+            <span className="h-px flex-1 bg-line" />
+            <span>or paste URL</span>
+            <span className="h-px flex-1 bg-line" />
           </div>
 
-          {/* URL Input */}
           <div>
-            <span className="block font-mono text-xs font-black uppercase mb-2">2. Image Web Link</span>
+            <label className="mb-1.5 block text-[12px] font-medium text-ink">Image URL</label>
             <div className="flex gap-2">
               <input
                 type="url"
-                placeholder="https://images.unsplash.com/..."
+                spellCheck={false}
+                placeholder="https://images.unsplash.com/…"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -767,34 +954,33 @@ function ImageUploadModal({
                     onSetUrl(urlInput.trim())
                   }
                 }}
-                className="flex-1 border-2 border-black bg-white px-3 py-2 font-mono text-xs font-bold text-black outline-none shadow-[2px_2px_0px_#000]"
+                className="ui-input min-w-0 flex-1 px-3 py-2 font-mono text-[12px]"
               />
               <button
                 type="button"
                 onClick={() => {
                   if (urlInput.trim()) onSetUrl(urlInput.trim())
                 }}
-                className="border-2 border-black bg-[#5ce1e6] px-4 py-2 font-black uppercase text-xs shadow-[2px_2px_0px_#000] hover:bg-[#38bdf8] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
+                className="shrink-0 rounded-md bg-ink px-4 py-2 text-xs font-medium text-canvas hover:opacity-90"
               >
-                Set Link
+                Apply
               </button>
             </div>
           </div>
 
-          {/* Current preview & remove action */}
           {currentUrl && (
-            <div className="pt-2 border-t-2 border-black flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <img src={currentUrl} alt="Preview" className="h-10 w-10 border border-black object-cover shadow-[1px_1px_0px_#000]" />
-                <span className="font-mono text-[11px] font-bold text-neutral-600">Current Image</span>
+            <div className="flex items-center justify-between border-t border-line pt-3">
+              <div className="flex items-center gap-2.5">
+                <img src={currentUrl} alt="Current image preview" className="h-10 w-10 rounded border border-line object-cover" />
+                <span className="text-[12px] text-ink-muted">Current image</span>
               </div>
               {onRemove && (
                 <button
                   type="button"
                   onClick={onRemove}
-                  className="border-2 border-black bg-[#ff5a27] text-white px-3 py-1 font-mono text-xs font-black uppercase shadow-[2px_2px_0px_#000] hover:bg-red-600 active:translate-x-0.5 active:translate-y-0.5 transition-all"
+                  className="rounded-md border border-danger/30 bg-danger/10 px-3 py-1 text-xs font-medium text-danger hover:bg-danger/15"
                 >
-                  ✕ Remove
+                  Remove
                 </button>
               )}
             </div>
@@ -808,75 +994,159 @@ function ImageUploadModal({
 function TopBar({
   form,
   responseCount,
+  onRename,
   onOpenLogic,
   onOpenTheme,
   onOpenShare,
 }: {
   form: { id: string; settings: { title: string } }
   responseCount: number
+  onRename: (title: string) => void
   onOpenLogic: () => void
   onOpenTheme: () => void
   onOpenShare: () => void
 }) {
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [draftTitle, setDraftTitle] = useState(form.settings.title || '')
+  const titleInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!editingTitle) setDraftTitle(form.settings.title || '')
+  }, [form.settings.title, editingTitle])
+
+  useEffect(() => {
+    if (editingTitle) {
+      requestAnimationFrame(() => titleInputRef.current?.select())
+    }
+  }, [editingTitle])
+
+  const commitTitle = () => {
+    const next = draftTitle.trim() || 'Untitled form'
+    setEditingTitle(false)
+    if (next !== form.settings.title) onRename(next)
+  }
+
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b-2 border-black bg-white px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-line bg-surface px-3 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
         <Link
           to="/forms"
-          className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-black bg-white shadow-[2px_2px_0px_#000] hover:bg-[#ffe600] transition"
-          title="Back to dashboard"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-muted transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink"
+          aria-label="Back to dashboard"
+          title="Back to dashboard (Alt+B)"
         >
           <Icon name="back" className="h-4 w-4" />
         </Link>
         <div className="flex min-w-0 items-center gap-2">
-          <span className="border-2 border-black bg-[#ffe600] text-black px-1.5 py-0.5 font-mono text-[11px] font-black shadow-[1px_1px_0px_#000]">
-            f/
-          </span>
-          <span className="truncate text-sm font-black uppercase text-black">{form.settings.title || 'Untitled form'}</span>
-          <span className="hidden items-center gap-1 font-mono text-[10px] font-bold uppercase bg-[#00ef84] text-black border border-black px-2 py-0.5 shadow-[1px_1px_0px_#000] sm:flex">
-            SAVED ✓
+          <Link
+            to="/"
+            aria-label="Go to home"
+            title="Go to home (G H)"
+            className="hidden shrink-0 rounded-[5px] sm:inline-flex"
+          >
+            <LogoMark className="h-6 w-6" />
+          </Link>
+          {editingTitle ? (
+            <input
+              ref={titleInputRef}
+              type="text"
+              aria-label="Edit form name"
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              onBlur={commitTitle}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  commitTitle()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setDraftTitle(form.settings.title || '')
+                  setEditingTitle(false)
+                }
+              }}
+              className="ui-input min-w-[140px] max-w-[260px] px-2 py-0.5 text-[14px] font-semibold"
+            />
+          ) : (
+            <span
+              onDoubleClick={() => {
+                setDraftTitle(form.settings.title || '')
+                setEditingTitle(true)
+              }}
+              title="Double-click to rename"
+              className="cursor-text truncate rounded px-1 py-0.5 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
+            >
+              {form.settings.title || 'Untitled form'}
+            </span>
+          )}
+          <span className="hidden shrink-0 items-center gap-1 rounded border border-line bg-canvas px-2 py-0.5 font-mono text-[11px] text-success sm:inline-flex">
+            Saved
           </span>
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2 font-mono text-xs">
+
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <button
+          type="button"
+          onClick={openCommandPalette}
+          className="hidden min-h-[34px] items-center gap-1.5 rounded-md border border-line bg-canvas px-2.5 py-1 text-[12px] text-ink-muted transition-colors hover:border-line-strong hover:text-ink lg:inline-flex"
+          title="Command palette (⌘K)"
+        >
+          <span>Search</span>
+          <kbd className="ui-kbd">⌘K</kbd>
+        </button>
         <Link
           to="/docs/how-to-use"
           target="_blank"
           rel="noreferrer"
-          className="hidden items-center gap-1.5 border-2 border-black bg-white px-3 py-1.5 font-bold uppercase shadow-[2px_2px_0px_#000] hover:bg-[#ffe600] transition md:flex"
-          title="Open How to Use guide"
+          className="hidden min-h-[34px] items-center rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink-muted transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink xl:inline-flex"
+          title="Open guide (Alt+G)"
         >
-          <span className="font-mono text-xs">📖</span>
-          <span>HOW TO USE</span>
+          Guide
         </Link>
         <Link
           to={`/forms/${form.id}/submissions`}
-          className="hidden items-center gap-1.5 border-2 border-black bg-white px-3 py-1.5 font-bold uppercase shadow-[2px_2px_0px_#000] hover:bg-neutral-100 transition sm:flex"
+          className="inline-flex min-h-[38px] sm:min-h-[34px] items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-subtle"
+          aria-label={`Responses (${responseCount})`}
+          title="Responses (Alt+R)"
         >
-          RESPONSES
-          {responseCount > 0 && (
-            <span className="bg-[#ffe600] border border-black px-1.5 py-0.2 text-[10px] font-black text-black">{responseCount}</span>
-          )}
+          <span className="hidden sm:inline">Responses</span>
+          <span className="font-mono text-[11px] tabular-nums text-ink-muted sm:rounded sm:bg-subtle sm:px-1.5 sm:py-0.5">
+            {responseCount}
+          </span>
+          <kbd className="ui-kbd hidden xl:inline-flex">Alt+R</kbd>
         </Link>
         <button
+          type="button"
           onClick={onOpenLogic}
-          className="flex items-center gap-1.5 border-2 border-black bg-white px-3 py-1.5 font-bold uppercase shadow-[2px_2px_0px_#000] hover:bg-[#5ce1e6] transition"
+          className="inline-flex min-h-[38px] min-w-[38px] sm:min-h-[34px] items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-subtle"
+          aria-label="Logic rules (Alt+L)"
+          title="Logic rules (Alt+L)"
         >
-          <Icon name="link" className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">LOGIC</span>
+          <Icon name="link" className="h-3.5 w-3.5 text-ink-muted" />
+          <span className="hidden sm:inline">Logic</span>
+          <kbd className="ui-kbd hidden xl:inline-flex">Alt+L</kbd>
         </button>
         <button
+          type="button"
           onClick={onOpenTheme}
-          className="flex items-center gap-1.5 border-2 border-black bg-white px-3 py-1.5 font-bold uppercase shadow-[2px_2px_0px_#000] hover:bg-[#ff90e8] transition"
+          className="inline-flex min-h-[38px] min-w-[38px] sm:min-h-[34px] items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-subtle"
+          aria-label="Theme and settings (Alt+D)"
+          title="Theme & settings (Alt+D)"
         >
-          <Icon name="theme" className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">THEME</span>
+          <Icon name="theme" className="h-3.5 w-3.5 text-ink-muted" />
+          <span className="hidden sm:inline">Design</span>
+          <kbd className="ui-kbd hidden xl:inline-flex">Alt+D</kbd>
         </button>
         <button
+          type="button"
           onClick={onOpenShare}
-          className="border-2 border-black bg-[#ffe600] text-black px-4 py-1.5 font-black uppercase shadow-[3px_3px_0px_#000] hover:bg-[#facc15] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
+          title="Share & embed (Alt+S)"
+          className="inline-flex min-h-[38px] sm:min-h-[34px] items-center gap-1.5 rounded-md bg-ink px-3.5 py-1.5 text-[12px] font-medium text-canvas transition-opacity hover:opacity-90"
         >
-          SHARE ⚡
+          <span>Share</span>
+          <kbd className="hidden rounded border border-white/25 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-canvas xl:inline-flex">
+            Alt+S
+          </kbd>
         </button>
       </div>
     </header>
@@ -887,11 +1157,13 @@ function TitleEditor({
   title,
   onChange,
   onGoToDescription,
+  onGoToMedia,
   focusTick,
 }: {
   title: string
   onChange: (t: string) => void
   onGoToDescription?: () => void
+  onGoToMedia?: () => void
   focusTick?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -915,8 +1187,30 @@ function TitleEditor({
       ref={ref}
       contentEditable
       suppressContentEditableWarning
+      aria-label="Form title"
       onBlur={() => onChange((ref.current?.textContent ?? '').replace(/\n/g, ' ').trim())}
       onKeyDown={(e) => {
+        if (e.key === 'ArrowUp') {
+          const text = ref.current?.textContent ?? ''
+          if (!text || atEdge(e.currentTarget, 'start') || atEdge(e.currentTarget, 'end')) {
+            e.preventDefault()
+            onChange(text.replace(/\n/g, ' ').trim())
+            onGoToMedia?.()
+            return
+          }
+          // Also jump when selection is on the first visual line / start offset
+          const sel = window.getSelection()
+          if (sel && sel.rangeCount > 0) {
+            const rect = sel.getRangeAt(0).getBoundingClientRect()
+            const box = e.currentTarget.getBoundingClientRect()
+            if (rect.top - box.top < 28) {
+              e.preventDefault()
+              onChange(text.replace(/\n/g, ' ').trim())
+              onGoToMedia?.()
+              return
+            }
+          }
+        }
         if (e.key === 'Enter' || e.key === 'ArrowDown') {
           e.preventDefault()
           onChange((ref.current?.textContent ?? '').replace(/\n/g, ' ').trim())
@@ -926,8 +1220,7 @@ function TitleEditor({
         if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur()
       }}
       data-placeholder="Untitled form"
-      className="empty-placeholder w-full cursor-text text-[38px] font-semibold leading-[1.15] tracking-tight outline-none sm:text-[44px]"
-      style={{ color: 'inherit' }}
+      className="empty-placeholder w-full cursor-text text-[32px] font-semibold leading-[1.15] tracking-tight text-ink outline-none sm:text-[38px]"
     />
   )
 }
@@ -1064,8 +1357,7 @@ function DescriptionEditor({
           }
         }}
         data-placeholder="Add a description or subtitle"
-        className="empty-placeholder w-full cursor-text text-[17px] leading-relaxed outline-none opacity-60"
-        style={{ color: 'inherit' }}
+        className="empty-placeholder w-full cursor-text text-[15px] leading-relaxed text-ink-muted outline-none"
       />
       {focused && (
         <div className="mt-1.5 flex items-center gap-0.5">
@@ -1110,13 +1402,13 @@ function DescriptionEditor({
 }
 
 function InsertLine() {
-  return <div className="absolute -top-[3px] left-0 right-0 z-10 h-[3px] rounded-full bg-brand-500" />
+  return <div className="absolute -top-[2px] left-0 right-0 z-10 h-[2px] rounded-full bg-mark" />
 }
 
 function ColEdgeLine({ side }: { side: 'left' | 'right' }) {
   return (
     <div
-      className={`pointer-events-none absolute inset-y-0 z-10 w-[3px] rounded-full bg-brand-500 ${
+      className={`pointer-events-none absolute inset-y-0 z-10 w-[2px] rounded-full bg-mark ${
         side === 'left' ? '-left-1.5' : '-right-1.5'
       }`}
     />
@@ -1201,16 +1493,22 @@ function ColResizeHandle({
 }
 
 function Rail({
+  active,
   onOpenSettings,
   onDragStart,
   onDragEnd,
 }: {
+  active?: boolean
   onOpenSettings: () => void
   onDragStart: () => void
   onDragEnd: () => void
 }) {
   return (
-    <div className="absolute left-1.5 sm:left-2 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 z-10">
+    <div
+      className={`absolute left-1 top-2 z-10 flex flex-col items-center gap-1 transition-opacity sm:left-1.5 ${
+        active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+      }`}
+    >
       <span
         draggable
         onDragStart={(e) => {
@@ -1218,8 +1516,9 @@ function Rail({
           onDragStart()
         }}
         onDragEnd={onDragEnd}
-        className="flex h-6 w-6 cursor-grab items-center justify-center border border-black bg-white text-black shadow-[1px_1px_0px_#000] hover:bg-[#ffe600] active:cursor-grabbing transition"
+        className="flex h-6 w-6 cursor-grab items-center justify-center rounded border border-line bg-surface text-ink-muted transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink active:cursor-grabbing"
         title="Drag to reorder"
+        aria-label="Drag to reorder"
       >
         <Icon name="dots" className="h-3.5 w-3.5" />
       </span>
@@ -1230,8 +1529,9 @@ function Rail({
           e.stopPropagation()
           onOpenSettings()
         }}
-        className="flex h-6 w-6 items-center justify-center border border-black bg-white text-black shadow-[1px_1px_0px_#000] hover:bg-[#ff90e8] transition"
+        className="flex h-6 w-6 items-center justify-center rounded border border-line bg-surface text-ink-muted transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink"
         title="Block settings"
+        aria-label="Block settings"
       >
         <Icon name="gear" className="h-3.5 w-3.5" />
       </button>
@@ -1404,13 +1704,15 @@ function BlockRow({
     backgroundColor: block.bgColor,
   }
   const cardBorderCls = block.cardBorder
-    ? 'border-2 border-black shadow-[4px_4px_0px_#000] my-2 !p-3 !pl-10 sm:!pl-11'
+    ? 'border border-line bg-subtle/40 my-2 !p-3 !pl-10 sm:!pl-11'
     : block.bgColor
-      ? 'border border-black/20 my-1 !p-2 !pl-10 sm:!pl-11 rounded-xl shadow-[2px_2px_0px_#000]'
+      ? 'border border-line my-1 !p-2 !pl-10 sm:!pl-11'
       : ''
 
-  const wrapperCls = `group relative rounded-xl pl-9 sm:pl-10 pr-2 transition ${cardBorderCls} ${
-    active ? 'bg-ink/[0.035] ring-1 ring-ink/[0.04]' : 'hover:bg-ink/[0.02]'
+  const wrapperCls = `group relative rounded-md border-l-2 pl-9 pr-2 transition-colors sm:pl-10 ${cardBorderCls} ${
+    active
+      ? 'border-l-mark bg-subtle/60'
+      : 'border-l-transparent hover:bg-subtle/35 focus-within:border-l-mark focus-within:bg-subtle/50'
   }`
 
   const headingConfig: Partial<Record<BlockType, { placeholder: string; className: string }>> = {
@@ -1431,7 +1733,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div
           ref={questionRef}
           contentEditable
@@ -1456,7 +1758,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div className="flex items-center gap-3 py-2">
           <span className="h-px flex-1 bg-ink/20" />
           <span className="text-[11px] font-semibold uppercase tracking-wider text-ink/30">Divider</span>
@@ -1477,7 +1779,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         {info ? (
           <div>
             <div className="aspect-video w-full max-w-xl overflow-hidden rounded-2xl border border-black/10 bg-black/[0.03]">
@@ -1504,7 +1806,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div
           ref={questionRef}
           contentEditable
@@ -1529,7 +1831,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div className="flex items-center gap-3 py-1">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink/[0.04] text-ink/40">
             <Icon name="pageBreak" />
@@ -1556,7 +1858,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
             <Icon name="thankYou" />
@@ -1580,7 +1882,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         {block.imageUrl ? (
           <img src={block.imageUrl} alt={block.text} className="max-h-[320px] w-fit rounded-2xl border border-black/5" />
         ) : (
@@ -1602,7 +1904,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div
           ref={questionRef}
           contentEditable
@@ -1637,7 +1939,7 @@ function BlockRow({
                 {o.label}
               </span>
               {(o.isCorrect || (o.points !== undefined && o.points > 0)) && (
-                <span className="inline-flex items-center gap-1 border border-black bg-[#00ef84] px-1.5 py-0.5 text-[10px] font-mono font-black uppercase text-black shadow-[1px_1px_0px_#000]">
+                <span className="inline-flex items-center gap-1 rounded border border-line bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-success">
                   ✓ {o.points !== undefined ? `${o.points} pt${o.points === 1 ? '' : 's'}` : 'Correct'}
                 </span>
               )}
@@ -1657,10 +1959,10 @@ function BlockRow({
                     )
                     updateBlock(formId, block.id, { options })
                   }}
-                  className={`flex h-6 w-6 items-center justify-center rounded-md border text-xs font-black transition ${
+                  className={`flex h-6 w-6 items-center justify-center rounded border text-xs font-semibold transition-colors ${
                     o.isCorrect
-                      ? 'border-black bg-[#00ef84] text-black shadow-[1px_1px_0px_#000]'
-                      : 'border-transparent text-ink/40 hover:border-black hover:bg-white hover:text-black'
+                      ? 'border-line-strong bg-subtle text-success'
+                      : 'border-transparent text-ink-subtle hover:border-line hover:bg-surface hover:text-ink'
                   }`}
                   title={o.isCorrect ? 'Remove correct mark' : 'Mark as correct (+1 pt)'}
                 >
@@ -1775,7 +2077,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div
           ref={questionRef}
           contentEditable
@@ -1825,7 +2127,7 @@ function BlockRow({
       <div onDragOver={onDragZone} onDrop={onDropBlock} className={`${wrapperCls} py-1.5`} style={blockInlineStyle}>
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div
           ref={questionRef}
           contentEditable
@@ -1859,7 +2161,7 @@ function BlockRow({
       <div onDragOver={onDragZone} onDrop={onDropBlock} className={`${wrapperCls} py-1.5`} style={blockInlineStyle}>
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div
           ref={questionRef}
           contentEditable
@@ -1914,7 +2216,7 @@ function BlockRow({
       >
         {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-        <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+        <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <div
           ref={questionRef}
           contentEditable
@@ -1954,7 +2256,7 @@ function BlockRow({
                 {o.label}
               </span>
               {(o.isCorrect || (o.points !== undefined && o.points > 0)) && (
-                <span className="inline-flex items-center gap-1 border border-black bg-[#00ef84] px-1.5 py-0.5 text-[10px] font-mono font-black uppercase text-black shadow-[1px_1px_0px_#000]">
+                <span className="inline-flex items-center gap-1 rounded border border-line bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-success">
                   ✓ {o.points !== undefined ? `${o.points} pt${o.points === 1 ? '' : 's'}` : 'Correct'}
                 </span>
               )}
@@ -1976,10 +2278,10 @@ function BlockRow({
                     )
                     updateBlock(formId, block.id, { options })
                   }}
-                  className={`flex h-6 w-6 items-center justify-center rounded-md border text-xs font-black transition ${
+                  className={`flex h-6 w-6 items-center justify-center rounded border text-xs font-semibold transition-colors ${
                     o.isCorrect
-                      ? 'border-black bg-[#00ef84] text-black shadow-[1px_1px_0px_#000]'
-                      : 'border-transparent text-ink/40 hover:border-black hover:bg-white hover:text-black'
+                      ? 'border-line-strong bg-subtle text-success'
+                      : 'border-transparent text-ink-subtle hover:border-line hover:bg-surface hover:text-ink'
                   }`}
                   title={o.isCorrect ? 'Remove correct mark' : 'Mark as correct (+1 pt)'}
                 >
@@ -2040,7 +2342,7 @@ function BlockRow({
     >
       {overIndex && <InsertLine />}
         {colZoneSide && <ColEdgeLine side={colZoneSide} />}
-      <Rail onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
+      <Rail active={active} onOpenSettings={onOpenSettings} onDragStart={onDragStart} onDragEnd={onDragEnd} />
       <div
         ref={questionRef}
         contentEditable
@@ -2134,17 +2436,17 @@ function BlockRow({
             </div>
           </div>
         ) : block.type === 'payment' ? (
-          <div className="pointer-events-auto max-w-xl border-2 border-black bg-white p-4 shadow-[4px_4px_0px_#000]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-black/10 pb-3">
+          <div className="pointer-events-auto max-w-xl rounded-md border border-line bg-subtle/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center border-2 border-black bg-[#ffe600] text-black shadow-[2px_2px_0px_#000]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface text-ink-muted">
                   <Icon name="payment" />
                 </span>
                 <div>
-                  <div className="text-[13px] font-black uppercase text-black tracking-wide">
-                    Stripe Payment
+                  <div className="text-[13px] font-semibold text-ink">
+                    {formSettings?.paymentProvider === 'razorpay' ? 'Razorpay payment' : 'Stripe payment'}
                   </div>
-                  <div className="text-[11px] font-mono font-bold text-neutral-600">
+                  <div className="text-[12px] text-ink-muted">
                     {formSettings?.paymentDescription || 'One-time payment collection'}
                   </div>
                 </div>
@@ -2155,19 +2457,19 @@ function BlockRow({
                   e.stopPropagation()
                   onOpenSettings()
                 }}
-                className="border-2 border-black bg-white px-2.5 py-1 text-[11px] font-mono font-bold uppercase shadow-[2px_2px_0px_#000] hover:bg-[#ffe600] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+                className="rounded-md border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-subtle"
               >
-                Settings ⚙
+                Settings
               </button>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-1.5">
-                <span className="font-mono text-xs font-black uppercase text-black">Currency:</span>
+                <span className="text-[12px] text-ink-muted">Currency</span>
                 <select
                   value={formSettings?.paymentCurrency?.toLowerCase() || 'usd'}
                   onChange={(e) => updateSettings(formId, { paymentCurrency: e.target.value.toLowerCase() })}
-                  className="rounded border-2 border-black bg-white px-2 py-1 font-mono text-xs font-bold text-black outline-none shadow-[2px_2px_0px_#000] cursor-pointer"
+                  className="ui-input cursor-pointer px-2 py-1 text-[12px]"
                 >
                   <option value="usd">USD ($)</option>
                   <option value="eur">EUR (€)</option>
@@ -2183,38 +2485,25 @@ function BlockRow({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <span className="font-mono text-xs font-black uppercase text-black">Amount:</span>
-                <div className="relative flex items-center">
-                  <span className="pointer-events-none absolute left-2 font-mono text-xs font-bold text-neutral-500">
-                    {formSettings?.paymentCurrency?.toLowerCase() === 'inr'
-                      ? '₹'
-                      : formSettings?.paymentCurrency?.toLowerCase() === 'eur'
-                      ? '€'
-                      : formSettings?.paymentCurrency?.toLowerCase() === 'gbp'
-                      ? '£'
-                      : formSettings?.paymentCurrency?.toLowerCase() === 'jpy'
-                      ? '¥'
-                      : '$'}
-                  </span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="10.00"
-                    value={typeof formSettings?.paymentAmount === 'number' ? formSettings.paymentAmount : ''}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value)
-                      updateSettings(formId, { paymentAmount: isNaN(val) ? undefined : val })
-                    }}
-                    className="w-28 rounded border-2 border-black bg-white pl-6 pr-2 py-1 font-mono text-xs font-bold text-black outline-none shadow-[2px_2px_0px_#000]"
-                  />
-                </div>
+                <span className="text-[12px] text-ink-muted">Amount</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="10.00"
+                  value={typeof formSettings?.paymentAmount === 'number' ? formSettings.paymentAmount : ''}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value)
+                    updateSettings(formId, { paymentAmount: isNaN(val) ? undefined : val })
+                  }}
+                  className="ui-input w-24 px-2 py-1 text-[12px] tabular-nums"
+                />
               </div>
 
-              <div className="ml-auto font-mono text-xs font-black text-black bg-[#ffe600] px-2 py-1 border-2 border-black shadow-[2px_2px_0px_#000]">
+              <div className="ml-auto rounded border border-line bg-surface px-2 py-1 font-mono text-[12px] font-medium tabular-nums text-ink">
                 {typeof formSettings?.paymentAmount === 'number'
                   ? `${Number(formSettings.paymentAmount).toFixed(2)} ${(formSettings?.paymentCurrency ?? 'USD').toUpperCase()}`
-                  : 'Free / Not set'}
+                  : 'Not set'}
               </div>
             </div>
           </div>
@@ -2228,7 +2517,7 @@ function BlockRow({
 
 function PreviewBox({ content }: { content: string }) {
   return (
-    <div className="w-full max-w-xl border-2 border-black bg-white px-4 py-3 font-mono text-xs font-bold text-neutral-400 shadow-[2px_2px_0px_#000]">
+    <div className="w-full max-w-xl rounded-md border border-line bg-surface px-3.5 py-2.5 text-[14px] text-ink-subtle">
       {content}
     </div>
   )

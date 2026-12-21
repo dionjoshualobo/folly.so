@@ -4,6 +4,40 @@
 
 :root {
   color-scheme: light;
+  --bg-canvas: #faf9f5;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f1ec;
+  --border: #e5e1d8;
+  --border-strong: #c7c1b4;
+  --text-primary: #171614;
+  --text-muted: #5f5b53;
+  --text-subtle: #76726a;
+  --btn-primary-bg: #171614;
+  --btn-primary-text: #faf9f5;
+  --accent-mark: #f4d03f;
+  --accent-mark-wash: #fef6d1;
+  --danger: #be123c;
+  --success: #0f766e;
+  --focus-ring: #171614;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #111214;
+  --bg-surface: #18191d;
+  --bg-subtle: #22242a;
+  --border: #2e3038;
+  --border-strong: #464954;
+  --text-primary: #f3f2ef;
+  --text-muted: #a1a09a;
+  --text-subtle: #8e8d87;
+  --btn-primary-bg: #f3f2ef;
+  --btn-primary-text: #111214;
+  --accent-mark: #f4d03f;
+  --accent-mark-wash: rgba(244, 208, 63, 0.16);
+  --danger: #fb7185;
+  --success: #2dd4bf;
+  --focus-ring: #f4d03f;
 }
 
 html,
@@ -14,18 +48,24 @@ body,
 
 body {
   margin: 0;
-  background: #fbf9f5;
-  color: #000000;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Global visible keyboard focus indicator */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .font-form-serif {
   font-family: 'Fraunces', Georgia, serif;
 }
 .font-form-display {
-  font-family: 'DM Serif Display', Georgia, serif;
+  font-family: 'Fraunces', Georgia, serif;
 }
 
 .editor-canvas {
@@ -37,66 +77,50 @@ img {
 }
 
 ::selection {
-  background: #ffe600;
-  color: #000000;
+  background: var(--accent-mark);
+  color: #171614;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #6b7280;
+  color: var(--text-subtle);
 }
 
 textarea {
   resize: none;
 }
 
-/* block drag */
+/* Block drag */
 .dragging {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
 .drop-insert {
-  border-top: 3px solid #000000;
-  margin-top: -3px;
+  border-top: 2px solid var(--accent-mark);
+  margin-top: -2px;
 }
 
-/* animated underline highlight used on landing */
+/* Subtle highlighter underline used sparingly on landing */
 .highlight {
-  background-image: linear-gradient(100deg, #ffe600, #ffe600);
-  background-position: 0 100%;
+  background-image: linear-gradient(100deg, var(--accent-mark-wash), var(--accent-mark-wash));
+  background-position: 0 92%;
   background-repeat: no-repeat;
-  background-size: 100% 42%;
+  background-size: 100% 38%;
 }
 
-.dot-bg {
-  background-image: radial-gradient(circle, #00000015 1.5px, transparent 1.5px);
-  background-size: 24px 24px;
-}
-
-.grid-bg {
-  background-image: 
-    linear-gradient(to right, #0000000d 1px, transparent 1px),
-    linear-gradient(to bottom, #0000000d 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-input[type='range'] {
-  accent-color: #000000;
-}
-
-/* editor contenteditable */
+/* Editor contenteditable */
 [contenteditable='true'] {
   outline: none;
 }
 
 .empty-placeholder:empty::before {
   content: attr(data-placeholder);
-  color: #9ca3af;
+  color: var(--text-subtle);
   pointer-events: none;
   font-weight: 400;
 }
 
-/* Tally-style column rows. */
+/* Tally-style column rows */
 .col-split {
   display: grid;
   align-items: start;
@@ -127,7 +151,7 @@ input[type='range'] {
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(4px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -147,95 +171,59 @@ input[type='range'] {
   }
 }
 .animate-fade {
-  animation: fade-in 0.18s ease-out both;
+  animation: fade-in 0.16s ease-out both;
 }
 
-/* NEO-BRUTALIST UTILITY TOKENS */
-.neo-box {
-  border: 2px solid #000000;
-  background-color: #ffffff;
-  box-shadow: 4px 4px 0px #000000;
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop,
+  .animate-fade {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
 }
 
-.neo-box-sm {
-  border: 2px solid #000000;
-  background-color: #ffffff;
-  box-shadow: 2px 2px 0px #000000;
+/* Paper & Ink utility helpers */
+.ui-card {
+  border: 1px solid var(--border);
+  background-color: var(--bg-surface);
+  border-radius: 10px;
 }
 
-.neo-box-lg {
-  border: 2.5px solid #000000;
-  background-color: #ffffff;
-  box-shadow: 6px 6px 0px #000000;
+.ui-input {
+  border: 1px solid var(--border);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 6px;
+  transition: border-color 0.12s ease;
+}
+.ui-input:hover {
+  border-color: var(--border-strong);
+}
+.ui-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-color: var(--border-strong);
 }
 
-.neo-btn {
-  border: 2px solid #000000;
-  font-weight: 700;
-  box-shadow: 3px 3px 0px #000000;
-  transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.neo-btn:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0px #000000;
-}
-.neo-btn:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0px #000000;
-}
-
-.neo-btn-primary {
-  background-color: #ffe600;
-  color: #000000;
-}
-.neo-btn-primary:hover {
-  background-color: #facc15;
-}
-
-.neo-btn-white {
-  background-color: #ffffff;
-  color: #000000;
-}
-.neo-btn-white:hover {
-  background-color: #f4f4f5;
-}
-
-.neo-btn-black {
-  background-color: #000000;
-  color: #ffffff;
-}
-.neo-btn-black:hover {
-  background-color: #18181b;
-}
-
-.neo-input {
-  border: 2px solid #000000;
-  background-color: #ffffff;
-  color: #000000;
-  box-shadow: 2px 2px 0px #000000;
-  transition: box-shadow 0.12s, transform 0.12s;
-}
-.neo-input:focus {
-  outline: none;
-  box-shadow: 4px 4px 0px #000000;
-}
-
-.neo-badge {
+.ui-kbd {
   display: inline-flex;
   align-items: center;
-  border: 2px solid #000000;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-weight: 800;
-  text-transform: uppercase;
-  font-size: 0.75rem;
-  padding: 0.125rem 0.5rem;
-  box-shadow: 2px 2px 0px #000000;
+  justify-content: center;
+  border: 1px solid var(--border);
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
 }
 
 .shadow-pop {
-  box-shadow: 4px 4px 0px #000000;
-}
-
-.shadow-card {
-  box-shadow: 4px 4px 0px #000000;
+  box-shadow: 0 8px 24px rgba(23, 22, 20, 0.08), 0 1px 2px rgba(23, 22, 20, 0.04);
 }

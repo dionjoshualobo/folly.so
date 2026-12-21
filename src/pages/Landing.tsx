@@ -1,465 +1,488 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { LogoMark } from '../components/ui'
-import { useForms } from '../store'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Logo, LogoMark } from '../components/ui'
+import { isTypingTarget, openCommandPalette, openShortcutsModal } from '../components/KeyboardNav'
 
-const FEATURES = [
-  {
-    title: 'DOCUMENT-STYLE EDITING',
-    bg: '#ffe600',
-    tag: 'KEYBOARD NATIVE',
-    desc: 'Write questions naturally like a Notion document. Press / for blocks, drag handles to reorder, and never touch a clumsy sidebar.',
-  },
-  {
-    title: 'UNLIMITED FREE INTAKE',
-    bg: '#5ce1e6',
-    tag: 'ZERO PAYWALLS',
-    desc: 'Collect 10 responses or 100,000 without hitting an artificial billing limit. Your data belongs to you, always.',
-  },
-  {
-    title: 'CONDITIONAL LOGIC & JUMPS',
-    bg: '#ff90e8',
-    tag: 'SMART ROUTING',
-    desc: 'Show or hide questions dynamically based on prior answers, or jump respondents directly to specific pages with instant logic.',
-  },
-  {
-    title: 'VANITY URL PATHS',
-    bg: '#00ef84',
-    tag: 'CUSTOM SLUGS',
-    desc: 'Claim clean, memorable links like /f/rsvp, /f/feedback, or /f/apply instead of random hexadecimal machine hashes.',
-  },
-  {
-    title: 'CLIENT DRAFT RESTORE',
-    bg: '#ff5a27',
-    tag: 'LOCAL PERSISTENCE',
-    desc: 'Respondents never lose half-typed answers if their connection drops or they refresh the tab. Automatic local draft recovery.',
-  },
-  {
-    title: 'WEBHOOK DISPATCH & EXPORT',
-    bg: '#a855f7',
-    tag: 'OPEN TELEMETRY',
-    desc: 'Real-time JSON signals sent straight to your webhooks, Supabase, Discord, or Slack, plus instant CSV exports anytime.',
-  },
+const DEMO_OPTIONS = [
+  'Nested sidebars that slow down drafting',
+  'Response caps behind monthly paywalls',
+  'No self-hosting or Postgres ownership',
+  'Random URLs instead of readable slugs',
+]
+
+const SLASH_SAMPLE = [
+  { key: 'short', label: 'Short text', hint: 'Single-line response' },
+  { key: 'multiple', label: 'Multiple choice', hint: 'Pick one option with A–Z keys' },
+  { key: 'nps', label: 'NPS score', hint: '0–10 promoter scale' },
+  { key: 'page', label: 'Page break', hint: 'Split into multi-step flow' },
 ]
 
 const FAQS = [
   {
-    q: 'IS FOLLY REALLY COMPLETELY FREE?',
-    a: 'Yes. Folly is built as an open-source, indie alternative to corporate form builders that charge $39 to $99 per month. Unlimited forms, unlimited questions, and unlimited responses.',
+    q: 'Is Folly really free to self-host?',
+    a: 'Yes. Deploy with Docker Compose on your own server with PostgreSQL. There are no response limits, watermarks, or seat charges.',
   },
   {
-    q: 'HOW DOES LOGIC JUMPING WORK?',
-    a: 'You can configure conditional rules on any question block. Choose "Show block if", "Hide block if", or "Jump to page if" based on respondent answers.',
+    q: 'How does conditional logic work?',
+    a: 'Any block can show or hide based on earlier answers, and page breaks can jump respondents straight to a target page or submission.',
   },
   {
-    q: 'CAN I USE CUSTOM URLS?',
-    a: 'Yes! In the form settings, you can define a custom slug like /f/my-event-rsvp or /f/user-research and share it directly.',
+    q: 'How does the MCP server connect to AI assistants?',
+    a: 'Point Claude Desktop, Cursor, or any stdio MCP client to mcp/index.mjs. Agents can call generate_form, add_blocks, list_submissions, and more.',
   },
   {
-    q: 'DO YOU TRACK OR SELL RESPONDENT DATA?',
-    a: 'Never. No surveillance cookies, no third-party ad pixels, and no analytics SDKs tracking your users across the web.',
+    q: 'Does Folly track respondents?',
+    a: 'No third-party analytics SDKs, ad pixels, or tracking cookies ship with Folly forms. Drafts stay in the respondent’s browser localStorage.',
   },
 ]
 
 export default function Landing() {
-  const [selectedOption, setSelectedOption] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const [selectedOption, setSelectedOption] = useState<string>(DEMO_OPTIONS[0])
   const [submitted, setSubmitted] = useState(false)
-  const [activeFaq, setActiveFaq] = useState<number | null>(null)
+  const [activeFaq, setActiveFaq] = useState<number | null>(0)
 
-  const go = () => {
-    useForms.getState().createForm()
-    window.location.hash = '#/forms'
-  }
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
+      const k = e.key.toLowerCase()
+      if (k === 'o') {
+        e.preventDefault()
+        navigate('/forms')
+      } else if (['1', '2', '3', '4'].includes(k)) {
+        const idx = Number(k) - 1
+        if (DEMO_OPTIONS[idx]) {
+          e.preventDefault()
+          setSubmitted(false)
+          setSelectedOption(DEMO_OPTIONS[idx])
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate])
 
   return (
-    <div className="min-h-screen bg-[#fffdfa] text-black font-sans selection:bg-[#ffe600] selection:text-black">
-      {/* Top Warning Ribbon */}
-      <div className="bg-[#ffe600] text-black font-black uppercase text-xs py-2 px-6 border-b-2 border-black flex justify-between items-center tracking-wider overflow-hidden">
-        <span className="whitespace-nowrap">★ 100% FREE FOREVER · ZERO COMMISSIONS · UNLIMITED RESPONSES · OPEN SOURCE CRAFT ★</span>
-        <span className="hidden md:inline font-mono">NEOBRUTALIST REVOLUTION // V.2.0</span>
-      </div>
+    <div className="min-h-screen bg-canvas text-ink">
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+          <Logo />
 
-      {/* Retro Window Navigation Header */}
-      <header className="border-b-2 border-black bg-white px-6 py-4 sticky top-0 z-40">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2">
-              <span className="bg-[#ffe600] text-black border-2 border-black px-2.5 py-1 text-sm font-black -rotate-2 shadow-[2px_2px_0px_#000]">
-                FOLLY.SO
-              </span>
-            </Link>
-            <span className="text-xs font-mono font-bold uppercase hidden sm:inline bg-black text-white px-2 py-0.5">
-              NO SUBSCRIPTIONS
-            </span>
-          </div>
-
-          <nav className="hidden md:flex items-center gap-6 font-bold text-sm uppercase tracking-wide">
-            <Link to="/docs/how-to-use" className="bg-[#ffe600] px-2.5 py-1 transition border-2 border-black shadow-[2px_2px_0px_#000] hover:bg-[#facc15]">
-              How to Use ⚡
-            </Link>
-            <Link to="/docs" className="hover:bg-[#5ce1e6] px-2 py-1 transition border-2 border-transparent hover:border-black">
-              Docs
-            </Link>
-            <a href="#features" className="hover:bg-[#ffe600] px-2 py-1 transition border-2 border-transparent hover:border-black">
-              Features
-            </a>
-            <a href="#comparison" className="hover:bg-[#ff90e8] px-2 py-1 transition border-2 border-transparent hover:border-black">
-              Vs Monopoly
-            </a>
-            <a href="#faq" className="hover:bg-[#00ef84] px-2 py-1 transition border-2 border-transparent hover:border-black">
-              FAQ
-            </a>
+          <nav className="hidden items-center gap-6 text-[13px] font-medium text-ink-muted md:flex">
+            <a href="#editor" className="transition-colors hover:text-ink">Editor</a>
+            <a href="#self-host" className="transition-colors hover:text-ink">Self-host &amp; MCP</a>
+            <a href="#comparison" className="transition-colors hover:text-ink">Comparison</a>
+            <a href="#faq" className="transition-colors hover:text-ink">FAQ</a>
+            <Link to="/docs" className="transition-colors hover:text-ink">Docs</Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              className="hidden min-h-[36px] items-center gap-1.5 rounded-md border border-line bg-canvas px-2.5 py-1 text-[12px] text-ink-muted transition-colors hover:border-line-strong hover:text-ink sm:inline-flex"
+              title="Command palette (⌘K)"
+            >
+              <span>Search</span>
+              <kbd className="ui-kbd">⌘K</kbd>
+            </button>
+            <Link
+              to="/docs"
+              className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-muted hover:text-ink md:hidden"
+            >
+              Docs
+            </Link>
             <Link
               to="/forms"
-              className="text-xs font-black uppercase px-4 py-2 border-2 border-black hover:bg-neutral-100 transition hidden sm:inline-block"
+              title="Open workspace (O)"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-md bg-ink px-3.5 py-1.5 text-[13px] font-medium text-canvas transition-opacity hover:opacity-90"
             >
-              Sign In
+              <span>Open workspace</span>
+              <kbd className="hidden rounded border border-white/25 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-canvas sm:inline-flex">
+                O
+              </kbd>
             </Link>
-            <button
-              onClick={go}
-              className="bg-[#ffe600] text-black font-black text-xs uppercase px-5 py-2.5 border-2 border-black shadow-[3px_3px_0px_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#000] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none transition-all"
-            >
-              CREATE FORM ⚡
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="mx-auto max-w-6xl px-6 py-14 space-y-20">
-        <div className="grid lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-7 space-y-6">
-            <div className="inline-block bg-[#ff90e8] text-black border-2 border-black px-3 py-1 text-xs font-black uppercase rotate-[-1deg] shadow-[3px_3px_0px_#000]">
-              WHY PAY $49/MO FOR 100 RESPONSES?
-            </div>
-
-            <h1 className="text-5xl sm:text-7xl font-black uppercase tracking-tight text-black leading-none">
-              CREATE FORMS <br />
-              <span className="bg-[#ffe600] px-4 py-1 border-2 border-black shadow-[5px_5px_0px_#000] inline-block -rotate-1 mt-2">
-                THAT ACTUALLY SLAP.
-              </span>
+      <main className="mx-auto max-w-6xl px-4 sm:px-6">
+        {/* Asymmetric Hero */}
+        <section className="grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-12 lg:gap-14">
+          <div className="space-y-6 lg:col-span-6">
+            <h1 className="text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[54px]">
+              Write forms <br />
+              like a <span className="highlight">document.</span>
             </h1>
 
-            <p className="text-lg font-bold text-neutral-800 max-w-lg leading-relaxed">
-              No complex wizard drag-and-drop nonsense. Write your questions like a Notion doc,
-              press slash <code className="bg-[#5ce1e6] px-1.5 py-0.5 border border-black font-mono font-bold">/</code> for blocks,
-              and ship forms with unlimited responses for $0.
+            <p className="max-w-lg text-[16px] leading-relaxed text-ink-muted sm:text-[17px]">
+              An open-source, self-hostable alternative to Tally with PostgreSQL JSONB storage and a built-in MCP server. Draft with keyboard shortcuts, publish clean links, and keep every response.
             </p>
 
-            <div className="pt-2 flex flex-wrap gap-4 items-center">
-              <button
-                onClick={go}
-                className="bg-[#ffe600] text-black font-black uppercase text-sm px-8 py-4 border-2 border-black shadow-[5px_5px_0px_#000] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0px_#000] active:translate-x-[5px] active:translate-y-[5px] active:shadow-none transition-all"
-              >
-                START CRUSHING IT (FREE) ⚡
-              </button>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/forms"
-                className="bg-white text-black font-black uppercase text-sm px-6 py-4 border-2 border-black shadow-[4px_4px_0px_#000] hover:bg-neutral-50 transition"
+                className="inline-flex min-h-[44px] items-center rounded-md bg-ink px-5 py-2.5 text-[14px] font-medium text-canvas transition-opacity hover:opacity-90"
               >
-                OPEN WORKSPACE →
+                Open workspace
+              </Link>
+              <Link
+                to="/docs/self-hosting"
+                className="inline-flex min-h-[44px] items-center rounded-md border border-line bg-surface px-5 py-2.5 text-[14px] font-medium text-ink transition-colors hover:border-line-strong hover:bg-subtle"
+              >
+                Self-host guide
               </Link>
             </div>
 
-            <div className="pt-6 border-t-2 border-black grid grid-cols-3 gap-4 font-mono text-xs font-bold">
-              <div>
-                <span className="text-2xl font-black block">$0.00</span>
-                <span>NO SUBSCRIPTION</span>
-              </div>
-              <div>
-                <span className="text-2xl font-black block">∞</span>
-                <span>RESPONSES</span>
-              </div>
-              <div>
-                <span className="text-2xl font-black block">100%</span>
-                <span>DATA OWNERSHIP</span>
-              </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-5 text-[12px] text-ink-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="ui-kbd">C</kbd> new form
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="ui-kbd">O</kbd> workspace
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <kbd className="ui-kbd">⌘K</kbd> palette
+              </span>
+              <button
+                type="button"
+                onClick={openShortcutsModal}
+                className="inline-flex items-center gap-1.5 hover:text-ink"
+              >
+                <kbd className="ui-kbd">?</kbd> shortcuts
+              </button>
             </div>
           </div>
 
-          {/* Sticky Notes & Interactive Simulator */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* Retro OS Window Interactive Simulator */}
-            <div className="bg-white border-2 border-black shadow-[8px_8px_0px_#000] overflow-hidden">
-              <div className="bg-[#ffe600] border-b-2 border-black px-4 py-2.5 flex justify-between items-center font-mono text-xs font-bold">
-                <div className="flex items-center gap-2">
-                  <span className="h-3 w-3 rounded-full bg-red-400 border border-black" />
-                  <span className="h-3 w-3 rounded-full bg-yellow-400 border border-black" />
-                  <span className="h-3 w-3 rounded-full bg-green-400 border border-black" />
-                  <span className="ml-2">LIVE_DEMO.EXE</span>
-                </div>
-                <span>[ _ ][ 口 ][ X ]</span>
+          {/* Clean Live Interactive Form Specimen */}
+          <div className="min-w-0 lg:col-span-6">
+            <div className="rounded-[10px] border border-line bg-surface p-6 sm:p-8">
+              <div className="mb-5 flex items-center justify-between border-b border-line pb-3.5 text-[12px]">
+                <span className="font-medium text-ink">Try a live response</span>
+                <span className="font-mono text-[11px] text-ink-subtle">/r/demo</span>
               </div>
 
-              <div className="p-6">
-                {submitted ? (
-                  <div className="py-8 text-center space-y-3">
-                    <span className="text-4xl block">🔥</span>
-                    <h3 className="text-2xl font-black uppercase">BOOM! RESPONSE RECORDED</h3>
-                    <p className="text-xs font-bold text-neutral-600">
-                      You just tested the live form engine. Fast, punchy, zero friction.
-                    </p>
-                    <button
-                      onClick={() => {
-                        setSubmitted(false)
-                        setSelectedOption(null)
-                      }}
-                      className="mt-4 bg-[#5ce1e6] text-black font-black px-4 py-2 text-xs uppercase border-2 border-black shadow-[3px_3px_0px_#000] hover:bg-[#ffe600] transition"
-                    >
-                      TRY AGAIN ↺
-                    </button>
+              {submitted ? (
+                <div className="py-10 text-center">
+                  <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-subtle text-success">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} className="h-5 w-5" aria-hidden="true">
+                      <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </div>
-                ) : (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      if (selectedOption) setSubmitted(true)
-                    }}
-                    className="space-y-4"
+                  <h2 className="text-lg font-semibold text-ink">Response captured</h2>
+                  <p className="mt-1 text-[13px] text-ink-muted">
+                    You selected: <span className="text-ink">{selectedOption}</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSubmitted(false)}
+                    className="mt-5 rounded-md border border-line bg-surface px-3.5 py-1.5 text-[12px] font-medium text-ink hover:bg-subtle"
                   >
-                    <label className="block text-base sm:text-lg font-black uppercase text-black">
-                      WHICH THING ANNOYS YOU MOST ABOUT MODERN FORMS?
-                    </label>
+                    Reset preview
+                  </button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    setSubmitted(true)
+                  }}
+                  className="space-y-4"
+                >
+                  <p className="text-[16px] font-medium leading-snug text-ink">
+                    What slows you down most with form builders today?
+                  </p>
 
-                    <div className="space-y-2 pt-1">
-                      {[
-                        'Subscriptions that charge per response',
-                        'Complex wizards that take 10 clicks per block',
-                        'Sneaky tracking pixels and surveillance cookies',
-                        'Ugly randomized URL slugs with no vanity names',
-                      ].map((opt) => (
-                        <button
+                  <div className="space-y-2" role="radiogroup" aria-label="Form builder pain points">
+                    {DEMO_OPTIONS.map((opt, i) => {
+                      const active = selectedOption === opt
+                      return (
+                        <label
                           key={opt}
-                          type="button"
-                          onClick={() => setSelectedOption(opt)}
-                          className={`w-full text-left p-3 border-2 border-black font-bold text-xs transition ${
-                            selectedOption === opt
-                              ? 'bg-[#ffe600] shadow-[3px_3px_0px_#000]'
-                              : 'bg-white hover:bg-[#ff90e8]/20'
+                          className={`flex min-h-[42px] cursor-pointer items-center gap-3 rounded-md border px-3.5 py-2 text-[14px] transition-colors ${
+                            active
+                              ? 'border-ink bg-subtle font-medium text-ink'
+                              : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink'
                           }`}
                         >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="pt-3 flex justify-between items-center border-t-2 border-black">
-                      <span className="font-mono text-[11px] font-bold text-neutral-500">PICK AN ANSWER</span>
-                      <button
-                        type="submit"
-                        disabled={!selectedOption}
-                        className="bg-black text-white font-black uppercase px-5 py-2.5 border-2 border-black shadow-[3px_3px_0px_#000] disabled:opacity-40 hover:bg-[#ffe600] hover:text-black transition text-xs"
-                      >
-                        SUBMIT TEST →
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            </div>
-
-            {/* Sticker Badges */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-[#5ce1e6] border-2 border-black p-4 shadow-[4px_4px_0px_#000] rotate-1">
-                <span className="font-mono text-[10px] font-bold uppercase block text-black/70">STICKER // #01</span>
-                <span className="text-base font-black uppercase block mt-1">ZERO FEES</span>
-                <span className="text-xs font-bold text-black/80 mt-1 block">Free forever. No card required.</span>
-              </div>
-              <div className="bg-[#ff90e8] border-2 border-black p-4 shadow-[4px_4px_0px_#000] -rotate-1">
-                <span className="font-mono text-[10px] font-bold uppercase block text-black/70">STICKER // #02</span>
-                <span className="text-base font-black uppercase block mt-1">SLASH MENU</span>
-                <span className="text-xs font-bold text-black/80 mt-1 block">Type / to summon any block.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* SECTION: FEATURE CARDS GRID */}
-        <section id="features" className="pt-12">
-          <div className="border-b-2 border-black pb-4 mb-8 flex flex-col sm:flex-row justify-between sm:items-end gap-2">
-            <div>
-              <span className="bg-black text-white px-2 py-0.5 text-xs font-mono font-bold uppercase">
-                TOOLKIT ARCHITECTURE
-              </span>
-              <h2 className="text-4xl font-black uppercase tracking-tight mt-2">
-                BUILT FOR MAXIMUM VELOCITY
-              </h2>
-            </div>
-            <span className="font-mono text-xs font-bold">6 CORE WEAPONS INCLUDED</span>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {FEATURES.map((feat) => (
-              <div
-                key={feat.title}
-                className="border-2 border-black bg-white shadow-[6px_6px_0px_#000] flex flex-col justify-between hover:-translate-y-1 transition-transform"
-              >
-                <div>
-                  <div
-                    className="border-b-2 border-black px-4 py-2 flex justify-between items-center font-mono text-xs font-bold"
-                    style={{ backgroundColor: feat.bg }}
-                  >
-                    <span>{feat.tag}</span>
-                    <span>★</span>
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border font-mono text-[11px] ${
+                              active ? 'border-ink bg-ink text-canvas' : 'border-line bg-canvas text-ink-subtle'
+                            }`}
+                          >
+                            {String.fromCharCode(65 + i)}
+                          </span>
+                          <input
+                            type="radio"
+                            name="hero-demo"
+                            className="sr-only"
+                            checked={active}
+                            onChange={() => setSelectedOption(opt)}
+                          />
+                          <span>{opt}</span>
+                        </label>
+                      )
+                    })}
                   </div>
-                  <div className="p-6">
-                    <h3 className="text-xl font-black uppercase tracking-tight">{feat.title}</h3>
-                    <p className="mt-3 text-xs font-bold text-neutral-700 leading-relaxed">
-                      {feat.desc}
-                    </p>
+
+                  <div className="flex items-center justify-between border-t border-line pt-4">
+                    <span className="text-[12px] text-ink-subtle">No data leaves this page</span>
+                    <button
+                      type="submit"
+                      className="rounded-md bg-ink px-4 py-2 text-[13px] font-medium text-canvas transition-opacity hover:opacity-90"
+                    >
+                      Submit
+                    </button>
                   </div>
-                </div>
-                <div className="p-4 border-t-2 border-black bg-neutral-50 font-mono text-[10px] font-bold flex justify-between">
-                  <span>STATUS: ACTIVATED</span>
-                  <span>FOLLY ENGINE</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* SECTION: CORPORATE MONOPOLY COMPARISON */}
-        <section id="comparison" className="pt-12">
-          <div className="border-2 border-black bg-white p-8 shadow-[8px_8px_0px_#000]">
-            <div className="border-b-2 border-black pb-4 mb-6">
-              <span className="bg-[#ff5a27] text-white px-2 py-0.5 text-xs font-mono font-bold uppercase">
-                THE HARD TRUTH
-              </span>
-              <h2 className="text-3xl font-black uppercase tracking-tight mt-2">
-                CORPORATE MONOPOLIES VS. FOLLY
-              </h2>
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-6 font-mono text-xs">
-              <div className="border-2 border-black p-5 bg-[#fafafa] space-y-3">
-                <span className="font-black uppercase text-sm block border-b-2 border-black pb-2 text-neutral-600">
-                  THEIR WAY (TYPEFORM / JOTFORM)
-                </span>
-                <div className="flex justify-between py-1 border-b border-black/10 font-bold">
-                  <span>MONTHLY RETAINER</span>
-                  <span className="text-red-600">$39 TO $99/MO</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-black/10 font-bold">
-                  <span>RESPONSE CAP</span>
-                  <span className="text-red-600">100 RESPONSES / MO</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-black/10 font-bold">
-                  <span>WATERMARK REMOVAL</span>
-                  <span className="text-red-600">PAID TIER ONLY</span>
-                </div>
-                <div className="flex justify-between py-1 font-bold">
-                  <span>DATA PRIVACY</span>
-                  <span className="text-red-600">TRACKING COOKIES ACTIVE</span>
-                </div>
-              </div>
-
-              <div className="border-2 border-black p-5 bg-[#ffe600] space-y-3 shadow-[4px_4px_0px_#000]">
-                <span className="font-black uppercase text-sm block border-b-2 border-black pb-2 text-black">
-                  OUR WAY (FOLLY.SO)
-                </span>
-                <div className="flex justify-between py-1 border-b border-black/20 font-black">
-                  <span>MONTHLY RETAINER</span>
-                  <span className="text-black">$0.00 (ALWAYS FREE)</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-black/20 font-black">
-                  <span>RESPONSE CAP</span>
-                  <span className="text-black">UNLIMITED (NO CEILING)</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-black/20 font-black">
-                  <span>WATERMARK REMOVAL</span>
-                  <span className="text-black">FREE FOREVER</span>
-                </div>
-                <div className="flex justify-between py-1 font-black">
-                  <span>DATA PRIVACY</span>
-                  <span className="text-black">100% PRIVATE & UNTETHERED</span>
-                </div>
-              </div>
+                </form>
+              )}
             </div>
           </div>
         </section>
 
-        {/* SECTION: FAQS */}
-        <section id="faq" className="pt-12">
-          <div className="border-b-2 border-black pb-4 mb-8">
-            <span className="bg-[#ff90e8] text-black px-2 py-0.5 text-xs font-mono font-bold uppercase border-2 border-black shadow-[2px_2px_0px_#000]">
-              QUESTIONS ANSWERED
-            </span>
-            <h2 className="text-3xl font-black uppercase tracking-tight mt-2">
-              FREQUENTLY ASKED QUESTIONS
+        {/* Band 1: Keyboard-first editor */}
+        <section id="editor" className="grid items-center gap-10 border-t border-line py-16 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-subtle">Editor</div>
+            <h2 className="text-[28px] font-semibold leading-tight tracking-tight text-ink">
+              Draft without touching the mouse
             </h2>
-          </div>
-
-          <div className="space-y-4 max-w-3xl">
-            {FAQS.map((faq, idx) => (
-              <div
-                key={faq.q}
-                onClick={() => setActiveFaq(activeFaq === idx ? null : idx)}
-                className="border-2 border-black bg-white shadow-[4px_4px_0px_#000] cursor-pointer"
-              >
-                <div className="p-4 flex justify-between items-center font-bold text-sm uppercase">
-                  <span>{faq.q}</span>
-                  <span className="h-6 w-6 border-2 border-black flex items-center justify-center font-black bg-[#ffe600]">
-                    {activeFaq === idx ? '−' : '+'}
-                  </span>
-                </div>
-                {activeFaq === idx && (
-                  <div className="px-4 pb-4 pt-1 border-t-2 border-black text-xs font-bold text-neutral-700 bg-neutral-50 leading-relaxed">
-                    {faq.a}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* SECTION: BOTTOM CALL TO ACTION */}
-        <section className="pt-8">
-          <div className="border-2 border-black bg-[#ffe600] p-8 sm:p-14 shadow-[10px_10px_0px_#000] text-center space-y-6">
-            <h2 className="text-4xl sm:text-6xl font-black uppercase tracking-tight">
-              STOP WASTING MONEY ON FORMS.
-            </h2>
-            <p className="text-base sm:text-lg font-bold max-w-xl mx-auto">
-              Build your first form in 30 seconds. No credit card, no email confirmation runaround.
+            <p className="text-[15px] leading-relaxed text-ink-muted">
+              Every line is editable in place. Type <kbd className="ui-kbd">/</kbd> to summon any of 33 block types, reorder with <kbd className="ui-kbd">Alt+↑↓</kbd>, and split questions into side-by-side columns when needed.
             </p>
-            <button
-              onClick={go}
-              className="bg-black text-white font-black uppercase text-sm sm:text-base px-10 py-5 border-2 border-black shadow-[6px_6px_0px_#fff] hover:bg-[#ff90e8] hover:text-black transition"
+            <Link
+              to="/docs/how-to-use"
+              className="inline-flex items-center text-[13px] font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
             >
-              CREATE YOUR FIRST FORM NOW ⚡
-            </button>
+              Read the editor guide →
+            </Link>
+          </div>
+
+          <div className="min-w-0 lg:col-span-7">
+            <div className="overflow-hidden rounded-[10px] border border-line bg-surface">
+              <div className="border-b border-line bg-canvas px-4 py-2.5 font-mono text-[12px] text-ink-muted">
+                /
+              </div>
+              <div className="divide-y divide-line">
+                {SLASH_SAMPLE.map((item, i) => (
+                  <div
+                    key={item.key}
+                    className={`flex items-center justify-between gap-4 border-l-2 px-4 py-3 ${
+                      i === 0 ? 'border-l-mark bg-subtle/70' : 'border-l-transparent'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-[14px] font-medium text-ink">{item.label}</div>
+                      <div className="text-[12px] text-ink-muted">{item.hint}</div>
+                    </div>
+                    <code className="shrink-0 rounded border border-line bg-canvas px-2 py-0.5 font-mono text-[11px] text-ink-muted">
+                      /{item.key}
+                    </code>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Band 2: Respondent themes */}
+        <section className="grid items-center gap-10 border-t border-line py-16 lg:grid-cols-12">
+          <div className="order-2 grid min-w-0 grid-cols-3 gap-2.5 sm:gap-3 lg:order-1 lg:col-span-7">
+            <div className="rounded-[10px] border border-line bg-white p-4 text-[#171614]">
+              <div className="text-[12px] font-medium">Clean</div>
+              <div className="mt-2 h-2 w-3/4 rounded bg-black/10" />
+              <div className="mt-1.5 h-2 w-1/2 rounded bg-black/10" />
+              <div className="mt-4 h-6 w-14 rounded bg-[#171614]" />
+            </div>
+            <div className="rounded-[10px] border border-line bg-[#faf6ef] p-4 font-serif text-[#171614]">
+              <div className="text-[12px] font-medium">Paper</div>
+              <div className="mt-2 h-2 w-3/4 rounded bg-black/10" />
+              <div className="mt-1.5 h-2 w-1/2 rounded bg-black/10" />
+              <div className="mt-4 h-6 w-14 rounded bg-[#1f4d3d]" />
+            </div>
+            <div className="rounded-[10px] border border-[#2e3038] bg-[#18191d] p-4 text-[#f3f2ef]">
+              <div className="text-[12px] font-medium">Midnight</div>
+              <div className="mt-2 h-2 w-3/4 rounded bg-white/15" />
+              <div className="mt-1.5 h-2 w-1/2 rounded bg-white/15" />
+              <div className="mt-4 h-6 w-14 rounded bg-[#f3f2ef]" />
+            </div>
+          </div>
+
+          <div className="order-1 space-y-4 lg:order-2 lg:col-span-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-subtle">Respondents</div>
+            <h2 className="text-[28px] font-semibold leading-tight tracking-tight text-ink">
+              Forms people actually trust
+            </h2>
+            <p className="text-[15px] leading-relaxed text-ink-muted">
+              Every input, choice card, rating scale, and error state respects the theme you pick — light, warm editorial serif, or accessible dark mode — with automatic draft recovery and full keyboard support.
+            </p>
+          </div>
+        </section>
+
+        {/* Band 3: Self-host & MCP */}
+        <section id="self-host" className="grid items-center gap-10 border-t border-line py-16 lg:grid-cols-12">
+          <div className="min-w-0 space-y-4 lg:col-span-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-subtle">Self-host &amp; MCP</div>
+            <h2 className="text-[28px] font-semibold leading-tight tracking-tight text-ink">
+              Own the stack, script it with agents
+            </h2>
+            <p className="text-[15px] leading-relaxed text-ink-muted">
+              Run Folly in one Docker Compose command and connect Claude Desktop or Cursor through the included stdio MCP server to generate forms, inspect schemas, and pull submissions.
+            </p>
+            <Link
+              to="/docs/mcp-agents"
+              className="inline-flex items-center text-[13px] font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+            >
+              View MCP tools →
+            </Link>
+          </div>
+
+          <div className="min-w-0 lg:col-span-7">
+            <div className="overflow-hidden rounded-[10px] border border-line bg-[#18191d] text-[#f3f2ef]">
+              <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 font-mono text-[11px] text-[#a1a09a]">
+                <span>claude_desktop_config.json</span>
+                <span>stdio</span>
+              </div>
+              <pre className="overflow-x-auto p-4 font-mono text-[12px] leading-relaxed">{`{
+  "mcpServers": {
+    "folly": {
+      "command": "node",
+      "args": ["/path/to/folly.so/mcp/index.mjs"],
+      "env": { "FOLLY_API_URL": "http://localhost:3001" }
+    }
+  }
+}`}</pre>
+            </div>
+          </div>
+        </section>
+
+        {/* Comparison */}
+        <section id="comparison" className="border-t border-line py-16">
+          <div className="mb-6">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-subtle">Comparison</div>
+            <h2 className="mt-1.5 text-[28px] font-semibold tracking-tight text-ink">
+              How Folly compares
+            </h2>
+          </div>
+
+          <div className="overflow-x-auto rounded-[10px] border border-line bg-surface">
+            <table className="w-full text-left text-[14px]">
+              <thead className="border-b border-line bg-canvas text-[12px] font-medium text-ink-muted">
+                <tr>
+                  <th className="px-5 py-3.5">Feature</th>
+                  <th className="px-5 py-3.5 text-ink">Folly</th>
+                  <th className="px-5 py-3.5">Tally Free</th>
+                  <th className="px-5 py-3.5">Typeform</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                <tr>
+                  <td className="px-5 py-3.5 text-ink-muted">Monthly cost</td>
+                  <td className="px-5 py-3.5 font-medium text-ink">$0 (self-hosted)</td>
+                  <td className="px-5 py-3.5 text-ink-muted">$0 (Pro $29/mo)</td>
+                  <td className="px-5 py-3.5 text-ink-muted">$25–$99/mo</td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3.5 text-ink-muted">Response limit</td>
+                  <td className="px-5 py-3.5 font-medium text-ink">Unlimited</td>
+                  <td className="px-5 py-3.5 text-ink-muted">Unlimited</td>
+                  <td className="px-5 py-3.5 text-ink-muted">10 / mo free</td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3.5 text-ink-muted">Custom CSS &amp; slugs</td>
+                  <td className="px-5 py-3.5 font-medium text-ink">Included</td>
+                  <td className="px-5 py-3.5 text-ink-muted">Pro tier</td>
+                  <td className="px-5 py-3.5 text-ink-muted">Enterprise</td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3.5 text-ink-muted">Data ownership</td>
+                  <td className="px-5 py-3.5 font-medium text-ink">Your PostgreSQL DB</td>
+                  <td className="px-5 py-3.5 text-ink-muted">Hosted SaaS</td>
+                  <td className="px-5 py-3.5 text-ink-muted">Hosted SaaS</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Full-width FAQ */}
+        <section id="faq" className="border-t border-line py-16">
+          <div className="mb-6">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-subtle">FAQ</div>
+            <h2 className="mt-1.5 text-[28px] font-semibold tracking-tight text-ink">
+              Common questions
+            </h2>
+          </div>
+
+          <div className="divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-surface">
+            {FAQS.map((faq, idx) => {
+              const open = activeFaq === idx
+              return (
+                <div key={faq.q}>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setActiveFaq(open ? null : idx)}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-[15px] font-medium text-ink transition-colors hover:bg-subtle/50"
+                  >
+                    <span>{faq.q}</span>
+                    <span className="shrink-0 font-mono text-[16px] text-ink-muted" aria-hidden="true">
+                      {open ? '−' : '+'}
+                    </span>
+                  </button>
+                  {open && (
+                    <div className="border-t border-line bg-canvas px-5 py-4 text-[14px] leading-relaxed text-ink-muted">
+                      {faq.a}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        {/* Closing CTA */}
+        <section className="border-t border-line py-16">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-[10px] border border-line bg-surface p-8 sm:flex-row sm:items-center sm:p-10">
+            <div>
+              <h2 className="text-[24px] font-semibold tracking-tight text-ink">
+                Ready to build your first form?
+              </h2>
+              <p className="mt-1 text-[14px] text-ink-muted">
+                Open the workspace directly or spin it up locally with Docker Compose.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2.5">
+              <Link
+                to="/forms"
+                className="inline-flex min-h-[42px] items-center rounded-md bg-ink px-5 py-2 text-[14px] font-medium text-canvas hover:opacity-90"
+              >
+                Open workspace
+              </Link>
+              <Link
+                to="/docs"
+                className="inline-flex min-h-[42px] items-center rounded-md border border-line bg-surface px-5 py-2 text-[14px] font-medium text-ink hover:bg-subtle"
+              >
+                Read docs
+              </Link>
+            </div>
           </div>
         </section>
       </main>
 
-      {/* Neo-brutalist Footer */}
-      <footer className="border-t-2 border-black bg-white py-12 px-6 text-xs font-mono font-bold mt-20">
-        <div className="mx-auto max-w-6xl flex flex-col sm:flex-row justify-between items-center gap-6">
-          <div className="flex items-center gap-3">
-            <LogoMark className="h-6 w-6" />
-            <span className="text-sm font-black uppercase tracking-wider">
-              FOLLY.SO // NEO-BRUTALIST EDITION
-            </span>
+      <footer className="border-t border-line bg-surface px-4 py-8 text-[12px] text-ink-muted sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="flex items-center gap-2">
+            <LogoMark className="h-5 w-5 text-[10px]" />
+            <span className="font-medium text-ink">folly.so</span>
           </div>
-
-          <div className="flex gap-6 uppercase text-neutral-600">
-            <Link to="/docs/how-to-use" className="text-black font-black hover:underline">
-              How to Use
-            </Link>
-            <Link to="/docs" className="hover:text-black hover:underline">
-              Docs
-            </Link>
-            <Link to="/forms" className="hover:text-black hover:underline">
-              Dashboard
-            </Link>
-            <a href="#features" className="hover:text-black hover:underline">
-              Features
-            </a>
+          <div className="flex gap-5">
+            <Link to="/forms" className="hover:text-ink">Workspace</Link>
+            <Link to="/docs/how-to-use" className="hover:text-ink">Guide</Link>
+            <Link to="/docs/mcp-agents" className="hover:text-ink">MCP</Link>
+            <Link to="/docs" className="hover:text-ink">Docs</Link>
           </div>
-
-          <span className="text-neutral-500">© 2026 FOLLY SO · UNLIMITED FORM FREEDOM</span>
+          <span className="text-ink-subtle">© 2026 Folly · Open-source</span>
         </div>
       </footer>
     </div>
